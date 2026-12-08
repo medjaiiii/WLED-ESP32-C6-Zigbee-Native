@@ -84,7 +84,21 @@ static void startZigbee(void *arg)
                 zbLight.addFirmwareVersion());
 
   Zigbee.addEndpoint(&zbLight);
-  Zigbee.setPrimaryChannelMask(1UL << 15);
+  #ifdef WLED_ZIGBEE_CHANNEL
+  static_assert(
+    WLED_ZIGBEE_CHANNEL >= 11 &&
+    WLED_ZIGBEE_CHANNEL <= 26,
+    "Invalid Zigbee channel"
+  );
+
+  Zigbee.setPrimaryChannelMask(
+    1UL << WLED_ZIGBEE_CHANNEL
+  );
+#else
+  Zigbee.setPrimaryChannelMask(
+    ESP_ZB_TRANSCEIVER_ALL_CHANNELS_MASK
+  );
+#endif
   Zigbee.setScanDuration(4);
 
   esp_zb_cfg_t cfg = ZIGBEE_DEFAULT_ROUTER_CONFIG();
@@ -360,6 +374,7 @@ Usermod* getZigbeeRGBLightUsermod()
 {
   return &nativeMod;
 }
+
 
 
 

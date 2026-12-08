@@ -1,87 +1,175 @@
-<p align="center">
-  <img src="/images/wled_logo_akemi.png">
-  <a href="https://github.com/wled-dev/WLED/releases"><img src="https://img.shields.io/github/release/wled-dev/WLED.svg?style=flat-square"></a>
-  <a href="https://raw.githubusercontent.com/wled-dev/WLED/main/LICENSE"><img src="https://img.shields.io/github/license/wled-dev/wled?color=blue&style=flat-square"></a>
-  <a href="https://wled.discourse.group"><img src="https://img.shields.io/discourse/topics?colorB=blue&label=forum&server=https%3A%2F%2Fwled.discourse.group%2F&style=flat-square"></a>
-  <a href="https://discord.gg/QAh7wJHrRM"><img src="https://img.shields.io/discord/473448917040758787.svg?colorB=blue&label=discord&style=flat-square"></a>
-  <a href="https://kno.wled.ge"><img src="https://img.shields.io/badge/quick_start-wiki-blue.svg?style=flat-square"></a>
-  <a href="https://github.com/Aircoookie/WLED-App"><img src="https://img.shields.io/badge/app-wled-blue.svg?style=flat-square"></a>
-  <a href="https://gitpod.io/#https://github.com/wled-dev/WLED"><img src="https://img.shields.io/badge/Gitpod-ready--to--code-blue?style=flat-square&logo=gitpod"></a>
+# WLED Zigbee Native
 
-  </p>
+**Addressable LED lighting. Native Zigbee. No Wi-Fi required.**
 
-# Welcome to WLED! ✨
+An independent experimental fork of WLED, bringing its
+powerful LED effects engine to ESP32-C6 devices with
+native Zigbee connectivity.
 
-A fast and feature-rich implementation of an ESP32 and ESP8266 webserver to control NeoPixel (WS2812B, WS2811, SK6812) LEDs or also SPI based chipsets like the WS2801 and APA102!
+![Controller](zigbee2mqtt/WLED-ZB-C6.png)
 
-Originally created by [Aircoookie](https://github.com/Aircoookie)
+## Features
 
-## ⚙️ Features
-- WS2812FX library with more than 100 special effects  
-- FastLED noise effects and 50 palettes  
-- Modern UI with color, effect and segment controls  
-- Segments to set different effects and colors to user defined parts of the LED string  
-- Settings page - configuration via the network  
-- Access Point and station mode - automatic failsafe AP  
-- [Up to 10 LED outputs](https://kno.wled.ge/features/multi-strip/#esp32) per instance
-- Support for RGBW strips  
-- Up to 250 user presets to save and load colors/effects easily, supports cycling through them.  
-- Presets can be used to automatically execute API calls  
-- Nightlight function (gradually dims down)  
-- Full OTA software updateability (HTTP + ArduinoOTA), password protectable  
-- Configurable analog clock (Cronixie, 7-segment and EleksTube IPS clock support via usermods) 
-- Configurable Auto Brightness limit for safe operation  
-- Filesystem-based config for easier backup of presets and settings  
+- Native Zigbee control without Wi-Fi
+- Zigbee2MQTT integration
+- Full WLED effects catalog
+- 72 built-in color palettes
+- Adjustable effect speed and intensity
+- Three independent RGB colors
+- Exact RGB/HEX color control
+- Independent power-on and power-off animations
+- Configurable transition duration
+- Persistent local settings
+- Remote LED hardware configuration
+- Configurable power restoration behavior
+- LED strip direction control
+- Estimated current limiting
+- Optional external power relay (experimental)
 
-## 💡 Supported light control interfaces
-- WLED app for [Android](https://play.google.com/store/apps/details?id=ca.cgagnier.wlednativeandroid) and [iOS](https://apps.apple.com/gb/app/wled-native/id6446207239)
-- JSON and HTTP request APIs  
-- MQTT   
-- E1.31, Art-Net, DDP and TPM2.net
-- [diyHue](https://github.com/diyhue/diyHue) (Wled is supported by diyHue, including Hue Sync Entertainment under udp. Thanks to [Gregory Mallios](https://github.com/gmallios))
-- [Hyperion](https://github.com/hyperion-project/hyperion.ng)
-- UDP realtime  
-- Alexa voice control (including dimming and color)  
-- Sync to Philips hue lights  
-- Adalight (PC ambilight via serial) and TPM2  
-- Sync color of multiple WLED devices (UDP notifier)  
-- Infrared remotes (24-key RGB, receiver required)  
-- Simple timers/schedules (time from NTP, timezones/DST supported)  
+## Supported hardware
 
-## 📲 Quick start guide and documentation
+The current prototype has been tested on:
 
-See the [documentation on our official site](https://kno.wled.ge)!
+- ESP32-C6 Super Mini
+- ESP32-C6FH4, 4 MB flash
+- WS2811 addressable COB RGB LED strip
+- 12 V external LED power supply
+- 20 addressable pixels
+- Zigbee2MQTT
 
-[On this page](https://kno.wled.ge/basics/tutorials/) you can find excellent tutorials and tools to help you get your new project up and running!
+The controller is powered separately from the LED strip.
+A common ground and a suitable logic-level shifter are
+recommended.
 
-## 🖼️ User interface
-<img src="/images/macbook-pro-space-gray-on-the-wooden-table.jpg" width="50%"><img src="/images/walking-with-iphone-x.jpg" width="50%">
+Never connect 12 V directly to the ESP32.
 
-## 💾 Compatible hardware
+The external power relay must be suitable for the load
+voltage and current. Use a DC-rated switching device
+for DC LED strips.
 
-See [here](https://kno.wled.ge/basics/compatible-hardware)!
+## Getting started
 
-## ✌️ Other
+### Build from source
 
-Licensed under the EUPL v1.2 license  
-Credits [here](https://kno.wled.ge/about/contributors/)!
-CORS proxy by [Corsfix](https://corsfix.com/)
+Requirements:
 
-Join the Discord server to discuss everything about WLED!
+- Git
+- Python 3.12
+- PlatformIO / PIOArduino
+- ESP32-C6 board with 4 MB flash
 
-<a href="https://discord.gg/QAh7wJHrRM"><img src="https://discordapp.com/api/guilds/473448917040758787/widget.png?style=banner2" width="25%"></a>
+Copy the configuration example:
 
-Check out the WLED [Discourse forum](https://wled.discourse.group)!  
+    cp platformio_override.zigbee.ini.example platformio_override.ini
 
-You can also send me mails to [dev.aircoookie@gmail.com](mailto:dev.aircoookie@gmail.com), but please, only do so if you want to talk to me privately.  
+On Windows PowerShell:
 
-If WLED really brightens up your day, you can [![](https://img.shields.io/badge/send%20me%20a%20small%20gift-paypal-blue.svg?style=flat-square)](https://paypal.me/aircoookie)
+    Copy-Item platformio_override.zigbee.ini.example platformio_override.ini
 
+Install dependencies:
 
-*Disclaimer:*   
+    pio pkg install -e esp32c6_zigbee_4MB
 
-If you are prone to photosensitive epilepsy, we recommended you do **not** use this software.  
-If you still want to try, don't use strobe, lighting or noise modes or high effect speed settings.
+Apply the required dependency patches:
 
-As per the EUPL license, I assume no liability for any damage to you or any other person or equipment.  
+    python scripts/apply_patches.py
 
+Build:
+
+    pio run -e esp32c6_zigbee_4MB
+
+Upload:
+
+    pio run -e esp32c6_zigbee_4MB -t upload
+
+Back up existing firmware and configuration before flashing.
+This project uses a custom flash partition table.
+
+### Zigbee2MQTT
+
+Install the external converter from:
+
+    zigbee2mqtt/wled-zb-c6.mjs
+
+Enable joining in Zigbee2MQTT and power on the controller.
+
+Hold BOOT for five seconds and release to reset Zigbee
+pairing if necessary.
+
+The device is identified as:
+
+- Manufacturer: Medjai
+- Model: WLED-ZB-C6
+
+### Zigbee channel
+
+All Zigbee channels are scanned by default.
+
+To restrict commissioning to a specific channel,
+add this build flag, for example:
+
+    -D WLED_ZIGBEE_CHANNEL=15
+
+## Current status
+
+Version: 0.6.0c - Experimental Beta
+
+The prototype has been tested on real hardware.
+An earlier development build ran for more than 21 hours
+without a restart.
+
+This is not a production-ready firmware release.
+
+## Known limitations
+
+- Zigbee OTA is not implemented
+- One physical LED output is currently supported
+- Multi-segment configuration and presets are planned
+- Some WLED effects require audio input or a 2D matrix
+- Standard HS color control is supported
+- XY color conversion has known inaccuracies
+- RGBW white-channel control is not fully implemented
+- Current limiting is an estimate, not electrical protection
+- External relay operation needs further hardware testing
+- Broad hardware and Zigbee network compatibility testing
+  is still required
+
+## Feedback and contributions
+
+Testing, bug reports and contributions are welcome.
+
+Please include board model, firmware version, LED type,
+Zigbee2MQTT version and relevant logs when reporting issues.
+
+Never share full flash dumps or Zigbee network keys.
+
+## Credits and license
+
+Based on WLED by Christian Schwinne and the WLED contributors.
+
+Upstream project:
+https://github.com/wled/WLED
+
+Base revision: 869039f6
+
+Initial Zigbee implementation:
+https://github.com/wled/WLED/pull/5447
+
+This fork extends the original work with native Zigbee
+commissioning, persistent configuration, custom Zigbee
+attributes and Zigbee2MQTT integration.
+
+Fork development: Medjai, December 2026.
+
+Development was assisted by ChatGPT.
+The firmware has been compiled and tested on physical hardware.
+
+This is an independent project and is not an official
+WLED release.
+
+Licensed under the EUPL v1.2 or later.
+See LICENSE for the original license and copyright notices.
+
+Third-party dependencies retain their respective licenses.
+
+Original WLED documentation: README.upstream.md
