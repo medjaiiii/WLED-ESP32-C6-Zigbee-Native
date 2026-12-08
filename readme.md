@@ -2,6 +2,8 @@
 
 **English** | [Русский](README.ru.md)
 
+[Roadmap](ROADMAP.md) · [Flashing guide](docs/FLASHING.md) · [Beta release notes](docs/RELEASE-v0.6.0c-beta.md)
+
 **Addressable LED lighting. Native Zigbee. No Wi-Fi required.**
 
 An independent experimental fork of WLED, bringing its
