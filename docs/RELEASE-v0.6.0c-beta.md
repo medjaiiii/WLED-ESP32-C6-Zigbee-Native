@@ -17,8 +17,12 @@ Experimental firmware for ESP32-C6 with native Zigbee, powered by the WLED effec
 - Automatic channel discovery and relay switching with a real load still require hardware testing.
 
 ## Installation
-See [English documentation](readme.md), [Русская документация](README.ru.md) and [flashing instructions](docs/FLASHING.md).
+See [English documentation](https://github.com/medjaiiii/WLED-ESP32-C6-Zigbee-Native/blob/v0.6.0c-beta/readme.md), [Русская документация](https://github.com/medjaiiii/WLED-ESP32-C6-Zigbee-Native/blob/v0.6.0c-beta/README.ru.md) and [flashing instructions](https://github.com/medjaiiii/WLED-ESP32-C6-Zigbee-Native/blob/v0.6.0c-beta/docs/FLASHING.md).
 Use only release assets generated from clean builds, not full flash dumps from paired devices. This release uses a custom partition table.
+
+**Binary validation:** the merged factory image has not yet been boot-tested on blank hardware. Third-party binary redistribution review is pending. Prefer building from source until these checks are complete. A full factory flash overwrites all settings and Zigbee pairing data.
+
+[Zigbee2MQTT screenshots](https://github.com/medjaiiii/WLED-ESP32-C6-Zigbee-Native/blob/v0.6.0c-beta/docs/screenshots/README.md)
 
 ## Known limitations
 No Zigbee OTA, one physical LED output, incomplete RGBW/XY support, experimental relay control and limited hardware coverage. Current limiting is an estimate, not electrical protection.
@@ -27,8 +31,8 @@ No Zigbee OTA, one physical LED output, incomplete RGBW/XY support, experimental
 
 Нативный Zigbee на ESP32-C6 с движком эффектов WLED. Управление и настройки через Zigbee2MQTT без Wi-Fi. Поддерживаются эффекты, палитры, три RGB-цвета, независимые анимации включения и выключения, удалённая настройка ленты и сохранение параметров.
 
-Чистая сборка успешно проверена. Автоматический поиск канала и коммутация питания через реле ещё требуют аппаратных испытаний. OTA пока отсутствует.
+Чистая сборка успешно проверена. Автоматический поиск канала и коммутация питания через реле ещё требуют аппаратных испытаний. OTA пока отсутствует. Запуск объединённого factory-образа на пустой плате ещё не подтверждён, проверка условий распространения сторонних бинарных компонентов не завершена. Пока рекомендуется сборка из исходников. Factory-образ перезаписывает все настройки и сопряжение Zigbee.
 
-[План развития / Roadmap](ROADMAP.md) · [Русская документация](README.ru.md)
+[План развития / Roadmap](https://github.com/medjaiiii/WLED-ESP32-C6-Zigbee-Native/blob/v0.6.0c-beta/ROADMAP.md) · [Русская документация](https://github.com/medjaiiii/WLED-ESP32-C6-Zigbee-Native/blob/v0.6.0c-beta/README.ru.md)
 
 Thanks to the original WLED contributors and the author of [PR #5447](https://github.com/wled/WLED/pull/5447). Testing and feedback welcome!
