@@ -1,5 +1,8 @@
 #include "wled.h"
 
+uint16_t wledZbRelayOnDelay = RELAY_DELAY;
+uint16_t wledZbRelayOffDelay = 600;
+
 /*
  * Physical IO
  */
@@ -271,6 +274,10 @@ void handleButton()
     if (buttons[b].pin < 0 || buttons[b].type == BTN_TYPE_NONE) continue;
     #endif
 
+    #ifdef WLED_ZIGBEE_ONLY
+    if (buttons[b].pin == 9) continue;
+#endif
+
     if (UsermodManager::handleButton(b)) continue; // did usermod handle buttons
 
     if (buttons[b].type == BTN_TYPE_ANALOG || buttons[b].type == BTN_TYPE_ANALOG_INVERTED) { // button is not a button but a potentiometer
@@ -379,11 +386,14 @@ void handleOnOff(bool forceOff)
       if (rlyPin>=0) {
         // note: pinMode is set in first call to handleOnOff(true) in beginStrip()
         digitalWrite(rlyPin, rlyMde); // set to on state
-        delay(RELAY_DELAY); // let power stabilize before sending LED data (#346 #812 #3581 #3955)
+        delay(wledZbRelayOnDelay); // let power stabilize before sending LED data (#346 #812 #3581 #3955)
       }
       offMode = false;
     }
-  } else if ((millis() - lastOnTime > 600 && !strip.needsUpdate()) || forceOff) {
+  } else if ((millis() - lastOnTime > (rlyPin >= 0 ? wledZbRelayOffDelay : 600)
+      && !strip.needsUpdate()
+      && (rlyPin < 0 ||
+          (bri == 0 && !transitionActive && BusManager::canAllShow()))) || forceOff) {
     // for turning LED or relay off we need to wait until strip no longer needs updates (strip.trigger())
     if (!offMode) {
       BusManager::off();
@@ -402,3 +412,4 @@ void IRAM_ATTR touchButtonISR()
   // used for ESP32 S2 and S3: nothing to do, ISR is just used to update registers of HAL driver
 }
 #endif
+

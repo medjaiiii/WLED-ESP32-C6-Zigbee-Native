@@ -1,292 +1,351 @@
-/*
- * Zigbee RGB Light Usermod for ESP32-C6
- *
- * Exposes WLED as a Zigbee HA Color Dimmable Light, allowing
- * Zigbee coordinators (e.g. Zigbee2MQTT, ZHA) to control power,
- * brightness, hue, and saturation.
- *
- * Requires:
- *   - ESP32-C6 target (native 802.15.4 radio)
- *   - esp-zigbee-lib and esp-zboss-lib (declared in library.json)
- *   - Add zigbee_rgb_light to custom_usermods in your platformio env
- */
-
-#ifdef CONFIG_IDF_TARGET_ESP32C6
-
 #include "wled.h"
+#include <Zigbee.h>
+#include <Preferences.h>
+#include <freertos/queue.h>
 
-#include "esp_zigbee_core.h"
-#include "ha/esp_zigbee_ha_standard.h"
+struct NativeLightState {
+  uint8_t on;
+  uint8_t level;
+  uint8_t r;
+  uint8_t g;
+  uint8_t b;
+};
 
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "freertos/semphr.h"
+static NativeLightState target = {0, 100, 255, 180, 90};
+static QueueHandle_t lightQueue = nullptr;
+#include "wled_zb_fx.h"
+static WledZigbeeLight zbLight(10);
 
-// Default Zigbee endpoint number for the light
-#ifndef ZIGBEE_RGB_LIGHT_ENDPOINT
-  #define ZIGBEE_RGB_LIGHT_ENDPOINT 10
-#endif
-
-// Stack size for the Zigbee FreeRTOS task (in bytes)
-#ifndef ZIGBEE_TASK_STACK_SIZE
-  #define ZIGBEE_TASK_STACK_SIZE 4096
-#endif
-
-// Priority for the Zigbee FreeRTOS task
-#ifndef ZIGBEE_TASK_PRIORITY
-  #define ZIGBEE_TASK_PRIORITY 5
-#endif
-
-/* ---------------------------------------------------------------------------
- *  Zigbee signal handler (extern "C" – called by the Zigbee stack)
- * -------------------------------------------------------------------------*/
-extern "C" void esp_zb_app_signal_handler(esp_zb_app_signal_t *signal_struct)
+static void onRgb(bool on, uint8_t r, uint8_t g,
+                  uint8_t b, uint8_t level)
 {
-  uint32_t *p_sg_p       = signal_struct->p_app_signal;
-  esp_err_t err_status   = signal_struct->esp_err_status;
-  esp_zb_app_signal_type_t sig_type = (esp_zb_app_signal_type_t)*p_sg_p;
-
-  switch (sig_type) {
-    case ESP_ZB_ZDO_SIGNAL_SKIP_STARTUP:
-      esp_zb_bdb_start_top_level_commissioning(ESP_ZB_BDB_MODE_INITIALIZATION);
-      break;
-    case ESP_ZB_BDB_SIGNAL_DEVICE_FIRST_START:
-    case ESP_ZB_BDB_SIGNAL_DEVICE_REBOOT:
-      if (err_status == ESP_OK) {
-        esp_zb_bdb_start_top_level_commissioning(ESP_ZB_BDB_MODE_NETWORK_STEERING);
-      }
-      break;
-    default:
-      break;
-  }
+  NativeLightState next = {
+    static_cast<uint8_t>(on), level, r, g, b
+  };
+  if (lightQueue) xQueueOverwrite(lightQueue, &next);
 }
 
-/* ---------------------------------------------------------------------------
- *  Usermod class
- * -------------------------------------------------------------------------*/
-class ZigbeeRGBLightUsermod : public Usermod {
+static void onHsv(bool on, uint8_t h,
+                  uint8_t s, uint8_t level)
+{
+  float hue = (h % 254) * 6.0f / 254.0f;
+  float sat = (s > 254 ? 254 : s) / 254.0f;
+
+  int sector = (int)hue;
+  float f = hue - sector;
+
+  float p = 1.0f - sat;
+  float q = 1.0f - sat * f;
+  float t = 1.0f - sat * (1.0f - f);
+
+  float r, g, b;
+
+  switch (sector) {
+    case 0: r=1; g=t; b=p; break;
+    case 1: r=q; g=1; b=p; break;
+    case 2: r=p; g=1; b=t; break;
+    case 3: r=p; g=q; b=1; break;
+    case 4: r=t; g=p; b=1; break;
+    default: r=1; g=p; b=q; break;
+  }
+
+  uint8_t red   = (uint8_t)(r * 255 + 0.5f);
+  uint8_t green = (uint8_t)(g * 255 + 0.5f);
+  uint8_t blue  = (uint8_t)(b * 255 + 0.5f);
+
+  Serial.printf(
+    "ZB_HSV: H=%u S=%u BRI=%u -> RGB=%u,%u,%u\n",
+    h, s, level, red, green, blue
+  );
+
+  onRgb(on, red, green, blue, level);
+}
+
+static void startZigbee(void *arg)
+{
+  NativeLightState initial = target;
+
+  vTaskDelay(pdMS_TO_TICKS(5000));
+
+  zbLight.setManufacturerAndModel(
+    "Medjai", "WLED-ZB-C6"
+  );
+
+  zbLight.setLightColorCapabilities(
+    ZIGBEE_COLOR_CAPABILITY_X_Y | ZIGBEE_COLOR_CAPABILITY_HUE_SATURATION
+  );
+
+  zbLight.onLightChangeRgb(onRgb);
+  zbLight.onLightChangeHsv(onHsv);
+
+  Serial.printf("WLED_FX: Cluster registered=%u\n",
+                zbLight.addFxCluster());
+  Serial.printf("WLED_ZB: Firmware version registered=%u\n",
+                zbLight.addFirmwareVersion());
+
+  Zigbee.addEndpoint(&zbLight);
+  Zigbee.setPrimaryChannelMask(1UL << 15);
+  Zigbee.setScanDuration(4);
+
+  esp_zb_cfg_t cfg = ZIGBEE_DEFAULT_ROUTER_CONFIG();
+  cfg.nwk_cfg.zczr_cfg.max_children = 20;
+
+  Serial.println("WLED_ZB: Starting native Zigbee");
+
+  if (!Zigbee.begin(&cfg)) {
+    Serial.println("WLED_ZB: Start failed");
+    vTaskDelete(nullptr);
+    return;
+  }
+
+  while (!Zigbee.connected()) {
+    vTaskDelay(pdMS_TO_TICKS(500));
+  }
+
+  Serial.println("WLED_ZB: JOIN SUCCESS");
+
+  if (esp_zb_lock_acquire(pdMS_TO_TICKS(1000))) {
+
+    auto *cluster = esp_zb_zcl_get_cluster(
+      10, 0xFCB0,
+      ESP_ZB_ZCL_CLUSTER_SERVER_ROLE
+    );
+
+    Serial.printf(
+      "FX_DIAG: Cluster 0xFCB0 exists=%u\n",
+      cluster != nullptr
+    );
+
+    for (uint16_t i = 0; i < 4; i++) {
+      auto *attr = esp_zb_zcl_get_attribute(
+        10, 0xFCB0,
+        ESP_ZB_ZCL_CLUSTER_SERVER_ROLE, i
+      );
+
+      Serial.printf(
+        "FX_DIAG: Attribute %u exists=%u\n",
+        i, attr != nullptr
+      );
+    }
+
+    esp_zb_lock_release();
+
+  } else {
+    Serial.println("FX_DIAG: Lock failed");
+  }
+
+  zbLight.setLight(
+    initial.on, initial.level,
+    initial.r, initial.g, initial.b
+  );
+
+  vTaskDelete(nullptr);
+}
+
+class ZigbeeNativeUsermod : public Usermod {
 private:
-  bool enabled  = true;
-  bool initDone = false;
-  TaskHandle_t zbTaskHandle = nullptr;
+  Preferences prefs;
+  bool dirty = false;
+  bool firstApply = true;
+  uint32_t lastChange = 0;
+  uint32_t heartbeat = 0;
 
-  // Mutex protecting shared state between the Zigbee task and loop()
-  SemaphoreHandle_t zbStateMutex = nullptr;
-
-  // Zigbee state — written from the Zigbee task, read in loop()
-  volatile bool    stateChanged  = false;
-  volatile bool    powerOn       = true;
-  volatile uint8_t zbBrightness  = 254;
-  volatile uint8_t zbHue         = 0;
-  volatile uint8_t zbSaturation  = 254;
-
-  // Flash-string keys
-  static const char _name[];
-  static const char _enabled[];
-
-  // Singleton pointer (needed for static Zigbee callbacks)
-  static ZigbeeRGBLightUsermod *instance;
-
-  /* -----------------------------------------------------------------------
-   *  Static Zigbee action callback (dispatches to instance method)
-   * ---------------------------------------------------------------------*/
-  static esp_err_t zb_action_handler(esp_zb_core_action_callback_id_t callback_id,
-                                     const void *message)
-  {
-    if (!instance) return ESP_ERR_INVALID_STATE;
-    if (callback_id == ESP_ZB_CORE_SET_ATTR_VALUE_CB) {
-      return instance->handleAttributeSet(
-        static_cast<const esp_zb_zcl_set_attr_value_message_t *>(message));
-    }
-    return ESP_OK;
-  }
-
-  /* -----------------------------------------------------------------------
-   *  Handle incoming attribute writes from the Zigbee coordinator
-   * ---------------------------------------------------------------------*/
-  esp_err_t handleAttributeSet(const esp_zb_zcl_set_attr_value_message_t *message)
-  {
-    if (!message || message->info.status != ESP_ZB_ZCL_STATUS_SUCCESS) {
-      return ESP_ERR_INVALID_ARG;
-    }
-
-    uint16_t cluster = message->info.cluster;
-    uint16_t attrId  = message->attribute.id;
-
-    if (zbStateMutex && xSemaphoreTake(zbStateMutex, pdMS_TO_TICKS(10)) == pdTRUE) {
-      switch (cluster) {
-
-        case ESP_ZB_ZCL_CLUSTER_ID_ON_OFF:
-          if (attrId == ESP_ZB_ZCL_ATTR_ON_OFF_ON_OFF_ID) {
-            powerOn = *(const bool *)message->attribute.data.value;
-            stateChanged = true;
-          }
-          break;
-
-        case ESP_ZB_ZCL_CLUSTER_ID_LEVEL_CONTROL:
-          if (attrId == ESP_ZB_ZCL_ATTR_LEVEL_CONTROL_CURRENT_LEVEL_ID) {
-            zbBrightness = *(const uint8_t *)message->attribute.data.value;
-            stateChanged = true;
-          }
-          break;
-
-        case ESP_ZB_ZCL_CLUSTER_ID_COLOR_CONTROL:
-          if (attrId == ESP_ZB_ZCL_ATTR_COLOR_CONTROL_CURRENT_HUE_ID) {
-            zbHue = *(const uint8_t *)message->attribute.data.value;
-            stateChanged = true;
-          } else if (attrId == ESP_ZB_ZCL_ATTR_COLOR_CONTROL_CURRENT_SATURATION_ID) {
-            zbSaturation = *(const uint8_t *)message->attribute.data.value;
-            stateChanged = true;
-          }
-          break;
-
-        default:
-          break;
-      }
-      xSemaphoreGive(zbStateMutex);
-    }
-    return ESP_OK;
-  }
-
-  /* -----------------------------------------------------------------------
-   *  Apply the cached Zigbee state to the WLED engine
-   * ---------------------------------------------------------------------*/
   void applyState()
   {
-    // Snapshot shared state under the mutex
-    bool    localPower;
-    uint8_t localBri, localHue, localSat;
-    if (zbStateMutex && xSemaphoreTake(zbStateMutex, pdMS_TO_TICKS(10)) == pdTRUE) {
-      localPower = powerOn;
-      localBri   = zbBrightness;
-      localHue   = zbHue;
-      localSat   = zbSaturation;
-      xSemaphoreGive(zbStateMutex);
+    if (target.on) {
+      relayPrepareOn();
+    }
+
+    const bool powerEdge =
+      (bri != 0) != (target.on != 0);
+
+    uint16_t duration = 2000;
+
+    if (powerEdge) {
+      duration = powerTransition(target.on != 0);
     } else {
-      return; // could not acquire mutex, try again next loop
+      blendingStyle = BLEND_STYLE_FADE;
     }
 
-    if (!localPower) {
-      bri = 0;
-    } else {
-      bri = localBri;
+    strip.setTransition(duration);
+    jsonTransitionOnce = true;
 
-      // Zigbee hue is 0-254 → WLED hue is 0-65535
-      uint16_t wledHue = static_cast<uint16_t>((static_cast<uint32_t>(localHue) * 65535U) / 254U);
-      // Zigbee saturation is 0-254 → WLED saturation is 0-255
-      uint8_t  wledSat = static_cast<uint8_t>((static_cast<uint16_t>(localSat) * 255U) / 254U);
+    strip.getMainSegment().setColor(
+      0, RGBW32(target.r, target.g, target.b, 0)
+    );
 
-      byte rgb[3];
-      colorHStoRGB(wledHue, wledSat, rgb);
+    briLast = target.level ? target.level : 100;
+    bri = target.on ? target.level : 0;
 
-      col[0] = rgb[0];
-      col[1] = rgb[1];
-      col[2] = rgb[2];
-      col[3] = 0; // no white channel
+    stateChanged = true;
+    stateUpdated(CALL_MODE_NO_NOTIFY);
+
+    if (duration == 0) {
+      strip.setTransition(transitionDelay);
     }
-    stateUpdated(CALL_MODE_DIRECT_CHANGE);
-  }
 
-  /* -----------------------------------------------------------------------
-   *  FreeRTOS task — runs the Zigbee stack
-   * ---------------------------------------------------------------------*/
-  static void zigbeeTask(void *pvParameters)
-  {
-    // Platform configuration — native 802.15.4 radio on the C6
-    esp_zb_platform_config_t platform_cfg = {};
-    platform_cfg.radio_config.radio_mode             = ZB_RADIO_MODE_NATIVE;
-    platform_cfg.host_config.host_connection_mode     = ZB_HOST_CONNECTION_MODE_NONE;
-    ESP_ERROR_CHECK(esp_zb_platform_config(&platform_cfg));
-
-    // Initialise the Zigbee stack as an End Device
-    esp_zb_cfg_t zb_nwk_cfg = ESP_ZB_ZED_CONFIG();
-    esp_zb_init(&zb_nwk_cfg);
-
-    // Create HA Color Dimmable Light endpoint (On/Off + Level + Color)
-    esp_zb_color_dimmable_light_cfg_t light_cfg = ESP_ZB_DEFAULT_COLOR_DIMMABLE_LIGHT_CONFIG();
-    esp_zb_ep_list_t *ep_list = esp_zb_color_dimmable_light_ep_create(
-      ZIGBEE_RGB_LIGHT_ENDPOINT, &light_cfg);
-    esp_zb_device_register(ep_list);
-
-    // Register the attribute-write callback
-    esp_zb_core_action_handler_register(zb_action_handler);
-
-    // Set the primary channel mask (all standard Zigbee channels)
-    esp_zb_set_primary_network_channel_set(ESP_ZB_PRIMARY_CHANNEL_MASK);
-
-    // Start the stack (false = not coordinator)
-    ESP_ERROR_CHECK(esp_zb_start(false));
-
-    // Run the Zigbee main loop (one iteration at a time)
-    for (;;) {
-      esp_zb_main_loop_iteration();
-    }
-    // Task never returns; handle is cleaned up if the usermod is disabled
+    Serial.printf(
+      "WLED_ZB: ON=%u BRI=%u RGB=%u,%u,%u\n",
+      target.on, target.level,
+      target.r, target.g, target.b
+    );
   }
 
 public:
-  ZigbeeRGBLightUsermod() { instance = this; }
-
-  /* ---- Lifecycle ------------------------------------------------------ */
-
   void setup() override
   {
-    if (!enabled) return;
+    Serial.begin(115200);
+    Serial.println("WLED Zigbee Native v0.6c");
 
-    zbStateMutex = xSemaphoreCreateMutex();
-    if (!zbStateMutex) return;
+    if (prefs.begin("wledzb", true)) {
+      if (prefs.getBytesLength("light") == sizeof(target)) {
+        prefs.getBytes("light", &target, sizeof(target));
+      }
+      prefs.end();
+    }
 
-    if (xTaskCreate(
-          zigbeeTask,
-          "zigbee_rgb",
-          ZIGBEE_TASK_STACK_SIZE,
-          nullptr,
-          ZIGBEE_TASK_PRIORITY,
-          &zbTaskHandle
-        ) != pdPASS) return;
+    fxInit();
+    extraInit();
+    relayInit();
 
-    initDone = true;
+    uint8_t previousOn = target.on;
+
+    if (bootPolicy == 0) target.on = 0;
+    if (bootPolicy == 1) target.on = 1;
+
+    if (previousOn != target.on) {
+      dirty = true;
+      lastChange = millis();
+    }
+
+    Serial.printf(
+      "WLED_BOOT: Policy=%u State=%u\n",
+      bootPolicy, target.on
+    );
+    if (target.level == 0) target.level = 100;
+
+    lightQueue = xQueueCreate(1, sizeof(NativeLightState));
+
+    if (!lightQueue) {
+      Serial.println("WLED_ZB: Queue allocation failed");
+      return;
+    }
+
+    if (xTaskCreate(startZigbee, "zb_init", 8192,
+                    nullptr, 3, nullptr) != pdPASS) {
+      Serial.println("WLED_ZB: Task creation failed");
+    }
   }
 
   void loop() override
   {
-    if (!enabled || !initDone || strip.isUpdating()) return;
+    if (strip.isUpdating()) return;
 
-    bool pending = false;
-    if (zbStateMutex && xSemaphoreTake(zbStateMutex, 0) == pdTRUE) {
-      pending = stateChanged;
-      stateChanged = false;
-      xSemaphoreGive(zbStateMutex);
+    if (!transitionActive) {
+      blendingStyle = BLEND_STYLE_FADE;
     }
-    if (pending) {
+
+    powerTick();
+    fxTick();
+    extraTick();
+    relayTick();
+
+    if (firstApply) {
+      firstApply = false;
       applyState();
     }
-  }
 
-  /* ---- Config persistence --------------------------------------------- */
+    NativeLightState next;
 
-  void addToConfig(JsonObject &root) override
-  {
-    JsonObject top = root.createNestedObject(FPSTR(_name));
-    top[FPSTR(_enabled)] = enabled;
-  }
+    if (lightQueue &&
+        xQueueReceive(lightQueue, &next, 0) == pdTRUE) {
 
-  bool readFromConfig(JsonObject &root) override
-  {
-    JsonObject top = root[FPSTR(_name)];
-    bool configComplete = !top.isNull();
-    configComplete &= getJsonValue(top[FPSTR(_enabled)], enabled);
-    return configComplete;
-  }
+      if (hwApplyPending || hwRestartPending) {
+        next = target;
+      }
 
-  /* ---- Info / State --------------------------------------------------- */
+      if (!next.on || next.level == 0) {
+        next.level = target.level ? target.level : 100;
+      }
 
-  void addToJsonInfo(JsonObject &root) override
-  {
-    JsonObject user = root["u"];
-    if (user.isNull()) user = root.createNestedObject("u");
-    JsonArray arr = user.createNestedArray(FPSTR(_name));
-    arr.add(enabled ? F("active") : F("disabled"));
+      if (memcmp(&target, &next, sizeof(target)) != 0) {
+        target = next;
+        applyState();
+        lastChange = millis();
+        dirty = true;
+      }
+    }
+
+    uint32_t directColor;
+
+    if (!hwApplyPending && !hwRestartPending &&
+        Zigbee.connected() && rgbQueues[0] &&
+        xQueueReceive(rgbQueues[0], &directColor, 0) == pdTRUE) {
+
+      if (directColor <= 0xFFFFFFUL) {
+
+        uint8_t r = (directColor >> 16) & 0xFF;
+        uint8_t g = (directColor >> 8) & 0xFF;
+        uint8_t b = directColor & 0xFF;
+
+        Serial.printf(
+          "WLED_RGB: Direct color #%06lX\n",
+          (unsigned long)directColor
+        );
+
+        bool ok = zbLight.setLight(
+          target.on, target.level, r, g, b
+        );
+
+        if (!ok) {
+          Serial.println("WLED_RGB: Zigbee update failed");
+        }
+
+      } else {
+        extraSyncRgb(16, primaryRGB);
+      }
+    }
+
+    if (dirty && millis() - lastChange >= 5000) {
+      if (prefs.begin("wledzb", false)) {
+        size_t written = prefs.putBytes(
+          "light", &target, sizeof(target)
+        );
+        prefs.end();
+
+        if (written == sizeof(target)) {
+          dirty = false;
+          Serial.println("WLED_ZB: Settings saved");
+        }
+      }
+      lastChange = millis();
+    }
+
+    hwTick(!dirty && !fxDirty && !powerDirty && !extraDirty && !extraDirty && !target.on);
+
+    if (hwApplyPending && target.on) {
+      Serial.println("WLED_HW: Turning light off");
+
+      target.on = 0;
+      applyState();
+
+      dirty = true;
+      lastChange = millis();
+
+      if (Zigbee.connected()) {
+        zbLight.setLightState(false);
+      }
+    }
+
+    if (millis() - heartbeat >= 10000) {
+      heartbeat = millis();
+      Serial.printf(
+        "WLED_ALIVE: uptime=%lu heap=%u connected=%u\n",
+        (unsigned long)(millis()/1000),
+        (unsigned)ESP.getFreeHeap(),
+        (unsigned)Zigbee.connected()
+      );
+    }
   }
 
   uint16_t getId() override
@@ -295,13 +354,18 @@ public:
   }
 };
 
-/* -- Static member definitions ------------------------------------------ */
-ZigbeeRGBLightUsermod *ZigbeeRGBLightUsermod::instance   = nullptr;
-const char ZigbeeRGBLightUsermod::_name[]    PROGMEM = "ZigbeeRGBLight";
-const char ZigbeeRGBLightUsermod::_enabled[] PROGMEM = "enabled";
+static ZigbeeNativeUsermod nativeMod;
 
-/* -- Registration ------------------------------------------------------- */
-static ZigbeeRGBLightUsermod zigbee_rgb_light_mod;
-REGISTER_USERMOD(zigbee_rgb_light_mod);
+Usermod* getZigbeeRGBLightUsermod()
+{
+  return &nativeMod;
+}
 
-#endif // CONFIG_IDF_TARGET_ESP32C6
+
+
+
+
+
+
+
+

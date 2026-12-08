@@ -1,0 +1,25 @@
+--- a/src/internal/methods/ESP/ESP32/NeoEsp32RmtXMethod.h
++++ b/src/internal/methods/ESP/ESP32/NeoEsp32RmtXMethod.h
+@@ -95,7 +95,7 @@
+ 
+     bool IsReadyToUpdate() const
+     {
+-        return (ESP_OK == rmt_tx_wait_all_done(_channel, 0));
++        return (ESP_OK == rmt_tx_wait_all_done(_channel, 10));
+     }
+ 
+     void Initialize()
+@@ -105,7 +105,7 @@
+         config.clk_src = RMT_CLK_SRC_DEFAULT;
+         config.gpio_num = static_cast<gpio_num_t>(_pin);
+         config.mem_block_symbols = 192;         // memory block size, 64 * 4 = 256 Bytes
+-        config.resolution_hz = T_SPEED::RmtTicksPerSecond; // 1 MHz tick resolution, i.e., 1 tick = 1 µs
++        config.resolution_hz = T_SPEED::RmtTicksPerSecond; // 1 MHz tick resolution, i.e., 1 tick = 1 ??s
+         config.trans_queue_depth = 4;           // set the number of transactions that can pend in the background
+         config.flags.invert_out = T_INVERTED::Inverted;  // do not invert output signal
+         config.flags.with_dma = false;          // do not need DMA backend
+@@ -398,3 +398,4 @@
+ #endif // defined(NEOPIXEL_ESP32_RMT_DEFAULT) || defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32C3) || defined(CONFIG_IDF_TARGET_ESP32C6) || defined(CONFIG_IDF_TARGET_ESP32C5)
+ 
+ #endif
++

@@ -240,6 +240,13 @@ bool deserializeConfig(JsonObject doc, bool fromFS) {
       uint8_t colorOrder = (int)elm[F("order")]; // contains white channel swap option in upper nibble
       uint8_t skipFirst = elm[F("skip")];
       uint16_t start = elm["start"] | 0;
+
+#if defined(WLED_ZIGBEE_ONLY)
+      if (fromFS && pins[0] == 2 && start == 0) {
+        length = 20;
+        colorOrder = COL_ORDER_RGB;
+      }
+#endif
       if (length==0 || start + length > MAX_LEDS) continue; // zero length or we reached max. number of LEDs, just stop
       uint8_t ledType = elm["type"] | TYPE_WS2812_RGB;
       bool reversed = elm["rev"];
@@ -1379,3 +1386,4 @@ void serializeConfigSec() {
   f.close();
   releaseJSONBufferLock();
 }
+

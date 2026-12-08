@@ -1,0 +1,103 @@
+--- a/libraries/Zigbee/src/ep/ZigbeeColorDimmableLight.cpp
++++ b/libraries/Zigbee/src/ep/ZigbeeColorDimmableLight.cpp
+@@ -1,3 +1,4 @@
++#include <Arduino.h>
+ // Copyright 2025 Espressif Systems (Shanghai) PTE LTD
+ //
+ // Licensed under the Apache License, Version 2.0 (the "License");
+@@ -154,6 +155,17 @@
+       }
+       //calculate RGB from XY and call RGB callback
+       _current_color = espXYToRgbColor(255, light_color_x, light_color_y, false);
++
++      Serial.printf(
++        "ZB_COLOR: X=%u Y=%u xy=%.5f,%.5f -> RGB=%u,%u,%u\n",
++        (unsigned)light_color_x,
++        (unsigned)light_color_y,
++        light_color_x / 65535.0,
++        light_color_y / 65535.0,
++        _current_color.r,
++        _current_color.g,
++        _current_color.b
++      );
+       lightChangedRgb();
+       return;
+ 
+@@ -171,6 +183,17 @@
+       }
+       //calculate RGB from XY and call RGB callback
+       _current_color = espXYToRgbColor(255, light_color_x, light_color_y, false);
++
++      Serial.printf(
++        "ZB_COLOR: X=%u Y=%u xy=%.5f,%.5f -> RGB=%u,%u,%u\n",
++        (unsigned)light_color_x,
++        (unsigned)light_color_y,
++        light_color_x / 65535.0,
++        light_color_y / 65535.0,
++        _current_color.r,
++        _current_color.g,
++        _current_color.b
++      );
+       lightChangedRgb();
+       return;
+     } else if (message->attribute.id == ESP_ZB_ZCL_ATTR_COLOR_CONTROL_CURRENT_HUE_ID && message->attribute.data.type == ESP_ZB_ZCL_ATTR_TYPE_U8) {
+@@ -567,3 +590,4 @@
+ }
+ 
+ #endif  // CONFIG_ZB_ENABLED
++
+--- a/libraries/Zigbee/src/ep/ZigbeeColorDimmableLight.h
++++ b/libraries/Zigbee/src/ep/ZigbeeColorDimmableLight.h
+@@ -154,7 +154,7 @@
+     return _color_capabilities;
+   }
+ 
+-private:
++protected:
+   void zbAttributeSet(const esp_zb_zcl_set_attr_value_message_t *message) override;
+   bool setLightColorMode(uint8_t color_mode);
+   bool isColorModeSupported(uint8_t color_mode);
+@@ -188,3 +188,4 @@
+ };
+ 
+ #endif  // CONFIG_ZB_ENABLED
++
+--- a/cores/esp32/ColorFormat.c
++++ b/cores/esp32/ColorFormat.c
+@@ -153,8 +153,8 @@
+   X = (Y / y) * x;
+   Z = (Y / y) * z;
+ 
+-  // X, Y and Z input refer to a D65/2° standard illuminant.
+-  // sR, sG and sB (standard RGB) output range = 0 ÷ 255
++  // X, Y and Z input refer to a D65/2?? standard illuminant.
++  // sR, sG and sB (standard RGB) output range = 0 ?? 255
+   // convert XYZ to RGB - CIE XYZ to sRGB
+   if (addXYZScaling) {
+     X = X / 100.0f;
+@@ -216,11 +216,18 @@
+   Y = r * 0.234327f + g * 0.743075f + b * 0.022598f;
+   Z = r * 0.0000000f + g * 0.053077f + b * 1.035763f;
+ 
+-  // sR, sG and sB (standard RGB) input range = 0 ÷ 255
+-  // X, Y and Z output refer to a D65/2° standard illuminant.
++  // sR, sG and sB (standard RGB) input range = 0 ?? 255
++  // X, Y and Z output refer to a D65/2?? standard illuminant.
+   X = r * 0.4124564f + g * 0.3575761f + b * 0.1804375f;
+   Y = r * 0.2126729f + g * 0.7151522f + b * 0.0721750f;
+   Z = r * 0.0193339f + g * 0.1191920f + b * 0.9503041f;
++
++  // Black has no chromaticity. Use neutral D65.
++  if (X + Y + Z <= 0.0f) {
++    xy.x = 20493;
++    xy.y = 21561;
++    return xy;
++  }
+ 
+   // Calculate xy values
+   x = X / (X + Y + Z);
+@@ -279,3 +286,4 @@
+ 
+   return rgb;
+ }
++

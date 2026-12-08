@@ -10,11 +10,22 @@
 // We stick them in the '.dtors' segment because it's always included by the linker scripts
 // even though it never gets called.  Who calls exit() in an embedded program anyways?
 // If someone ever does, though, it'll explode as these aren't function pointers.
+#if defined(CONFIG_IDF_TARGET_ESP32C6) && defined(USE_ZIGBEE)
+extern Usermod* getZigbeeRGBLightUsermod();
+
+static Usermod* const _usermod_table_begin[] = {
+  getZigbeeRGBLightUsermod()
+};
+
+static Usermod* const* const _usermod_table_end =
+    _usermod_table_begin + 1;
+#else
 static Usermod * const _usermod_table_begin[0] __attribute__((__section__(".dtors.tbl.usermods.0"), unused)) = {};
 static Usermod * const _usermod_table_end[0] __attribute__((__section__(".dtors.tbl.usermods.99"), unused)) = {};
+#endif
 
 static size_t getCount() {  
-  return &_usermod_table_end[0] - &_usermod_table_begin[0];
+  return _usermod_table_end - _usermod_table_begin;
 }
 
 

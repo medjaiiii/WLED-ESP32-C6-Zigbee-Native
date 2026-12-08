@@ -311,6 +311,10 @@ void fillStr2MAC(uint8_t *mac, const char *str) {
 // performs asynchronous scan for available networks (which may take couple of seconds to finish)
 // returns configured WiFi ID with the strongest signal (or default if no configured networks available)
 int findWiFi(bool doScan) {
+#ifdef WLED_ZIGBEE_ONLY
+  return 0;
+#endif
+
   if (multiWiFi.size() <= 1) {
     DEBUG_PRINTF_P(PSTR("WiFi: Defaulf SSID (%s) used.\n"), multiWiFi[0].clientSSID);
     return 0;

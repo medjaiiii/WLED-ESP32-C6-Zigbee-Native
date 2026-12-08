@@ -1,5 +1,9 @@
 #define WLED_DEFINE_GLOBAL_VARS //only in one source file, wled.cpp!
 #include "wled.h"
+
+#ifdef WLED_ZIGBEE_ONLY
+#include "zb_hw_config.h"
+#endif
 #include "wled_ethernet.h"
 #ifdef ARDUINO_ARCH_ESP32
 #include "esp_efuse.h"
@@ -80,7 +84,9 @@ void WLED::loop()
   #ifdef WLED_ENABLE_ADALIGHT
   handleSerial();
   #endif
+#ifndef WLED_ZIGBEE_ONLY
   handleImprovWifiScan();
+#endif
   handleNotifications();
   handleTransitions();
   #ifdef WLED_ENABLE_DMX
@@ -522,6 +528,12 @@ void WLED::setup()
 #endif
 
   DEBUG_PRINTLN(F("Initializing strip"));
+#ifdef WLED_ZIGBEE_ONLY
+  zbHwOverrideBoot();
+  turnOnAtBoot = false;
+  bootPreset = 0;
+#endif
+
   beginStrip();
   DEBUG_PRINTF_P(PSTR("heap %u\n"), getFreeHeapSize());
 
@@ -535,6 +547,11 @@ void WLED::setup()
   if (strcmp(multiWiFi[0].clientSSID, DEFAULT_CLIENT_SSID) == 0 && !configBackupExists())
     showWelcomePage = true;
 
+#ifdef WLED_ZIGBEE_ONLY
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_OFF);
+  Serial.println("WLED_ZB: WiFi disabled");
+#else
   #ifndef ESP8266
   WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
   #endif
@@ -550,6 +567,7 @@ void WLED::setup()
 #endif
 
   findWiFi(true);      // start scanning for available WiFi-s
+#endif
 
   // all GPIOs are allocated at this point
   serialCanRX = !PinManager::isPinAllocated(hardwareRX); // Serial RX pin (GPIO 3 on ESP32 and ESP8266)
@@ -670,6 +688,10 @@ void WLED::beginStrip()
 
 void WLED::initAP(bool resetAP)
 {
+#ifdef WLED_ZIGBEE_ONLY
+  return;
+#endif
+
   if (apBehavior == AP_BEHAVIOR_BUTTON_ONLY && !resetAP)
     return;
 
@@ -709,6 +731,10 @@ void WLED::initAP(bool resetAP)
 
 void WLED::initConnection()
 {
+#ifdef WLED_ZIGBEE_ONLY
+  return;
+#endif
+
   DEBUG_PRINTF_P(PSTR("initConnection() called @ %lus.\n"), millis()/1000);
   #ifdef WLED_ENABLE_WEBSOCKETS
   ws.onEvent(wsEvent);
@@ -851,6 +877,10 @@ void WLED::initConnection()
 
 void WLED::initInterfaces()
 {
+#ifdef WLED_ZIGBEE_ONLY
+  return;
+#endif
+
   DEBUG_PRINTLN(F("Init STA interfaces"));
 
 #ifndef WLED_DISABLE_HUESYNC
@@ -905,6 +935,10 @@ void WLED::initInterfaces()
 
 void WLED::handleConnection()
 {
+#ifdef WLED_ZIGBEE_ONLY
+  return;
+#endif
+
   static bool scanDone = true;
   static byte stacO = 0;
   const unsigned long now = millis();
@@ -1087,3 +1121,5 @@ void WLED::handleStatusLED()
   }
 }
 #endif
+
+
