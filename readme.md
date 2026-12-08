@@ -2,7 +2,7 @@
 
 **English** | [Русский](README.ru.md)
 
-[Roadmap](ROADMAP.md) · [Flashing guide](docs/FLASHING.md) · [Beta release notes](docs/RELEASE-v0.6.0c-beta.md)
+[Roadmap](ROADMAP.md) · [Flashing guide](docs/FLASHING.md) · [Beta release notes](https://github.com/medjaiiii/WLED-ESP32-C6-Zigbee-Native/releases/tag/v0.6.0c-beta)
 
 **Addressable LED lighting. Native Zigbee. No Wi-Fi required.**
 
@@ -29,6 +29,16 @@ native Zigbee connectivity.
 - LED strip direction control
 - Estimated current limiting
 - Optional external power relay (experimental)
+
+## Zigbee2MQTT screenshots
+
+<img src="docs/screenshots/device-info.png" alt="Zigbee2MQTT device information" width="650">
+
+| Colors and effects | Transitions and hardware |
+| --- | --- |
+| <img src="docs/screenshots/effects-config.png" alt="Colors and effects" width="320"> | <img src="docs/screenshots/hardware-config.png" alt="Transition and strip settings" width="320"> |
+
+[View all screenshots and settings](docs/screenshots/README.md).
 
 ## Supported hardware
 
@@ -132,6 +142,8 @@ without a restart. A clean Windows build with freshly installed
 and patched dependencies has also completed successfully.
 
 This is not a production-ready firmware release.
+
+[Public pre-release v0.6.0c-beta](https://github.com/medjaiiii/WLED-ESP32-C6-Zigbee-Native/releases/tag/v0.6.0c-beta). A clean build is confirmed, but the merged factory image has not yet been boot-tested on blank hardware. Third-party binary redistribution review is pending. Until these checks are complete, prefer building from source; the factory image overwrites all 4 MB of flash, including settings and Zigbee pairing data.
 
 ## Known limitations
 
