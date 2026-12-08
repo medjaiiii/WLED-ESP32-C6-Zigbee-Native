@@ -1,12 +1,14 @@
 # WLED Zigbee Native
 
+**English** | [Русский](README.ru.md)
+
 **Addressable LED lighting. Native Zigbee. No Wi-Fi required.**
 
 An independent experimental fork of WLED, bringing its
 powerful LED effects engine to ESP32-C6 devices with
 native Zigbee connectivity.
 
-![Controller](zigbee2mqtt/WLED-ZB-C6.png)
+<img src="zigbee2mqtt/WLED-ZB-C6.png" alt="WLED-ZB-C6" width="240">
 
 ## Features
 
@@ -38,14 +40,15 @@ The current prototype has been tested on:
 - Zigbee2MQTT
 
 The controller is powered separately from the LED strip.
-A common ground and a suitable logic-level shifter are
-recommended.
+A common ground is required for the DATA signal, and a suitable
+logic-level shifter is recommended. The tested DATA pin is GPIO2.
 
 Never connect 12 V directly to the ESP32.
 
 The external power relay must be suitable for the load
 voltage and current. Use a DC-rated switching device
-for DC LED strips.
+for DC LED strips. Keep relay control disabled until the switching
+circuit has been tested with the actual load.
 
 ## Getting started
 
@@ -56,7 +59,12 @@ Requirements:
 - Git
 - Python 3.12
 - PlatformIO / PIOArduino
+- Node.js and npm (for WLED build scripts)
 - ESP32-C6 board with 4 MB flash
+
+This build uses PIOArduino 55.03.37 and Arduino ESP32 3.3.7.
+Dependency patches modify installed libraries; use an isolated PlatformIO
+environment to avoid affecting other projects.
 
 Copy the configuration example:
 
@@ -103,7 +111,9 @@ The device is identified as:
 
 ### Zigbee channel
 
-All Zigbee channels are scanned by default.
+The default build is configured to scan all Zigbee channels (11–26).
+Automatic channel discovery has not yet been verified on physical hardware;
+the prototype was tested on channel 15.
 
 To restrict commissioning to a specific channel,
 add this build flag, for example:
@@ -116,7 +126,8 @@ Version: 0.6.0c - Experimental Beta
 
 The prototype has been tested on real hardware.
 An earlier development build ran for more than 21 hours
-without a restart.
+without a restart. A clean Windows build with freshly installed
+and patched dependencies has also completed successfully.
 
 This is not a production-ready firmware release.
 
@@ -172,4 +183,4 @@ See LICENSE for the original license and copyright notices.
 
 Third-party dependencies retain their respective licenses.
 
-Original WLED documentation: README.upstream.md
+[Original WLED documentation](README.upstream.md).
