@@ -209,7 +209,7 @@ public:
   void setup() override
   {
     Serial.begin(115200);
-    Serial.println("WLED Zigbee Native v0.6c");
+    Serial.println("WLED Zigbee Native v0.7.0a");
 
     if (prefs.begin("wledzb", true)) {
       if (prefs.getBytesLength("light") == sizeof(target)) {
@@ -263,6 +263,7 @@ public:
     fxTick();
     extraTick();
     relayTick();
+    diagTick();
 
     if (firstApply) {
       firstApply = false;
