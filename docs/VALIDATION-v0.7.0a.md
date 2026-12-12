@@ -22,16 +22,24 @@ Read-only attributes on endpoint 10, cluster 0xFCB0. Existing control IDs 0–23
 | 28 | uint32 | wled_zigbee_channel | channel (0 = unknown) |
 | 29 | uint32 | wled_flash_size | B |
 
-Samples update locally every 10 seconds when connected. No unsolicited Zigbee reports or flash writes are introduced. Read values using the diagnostic property GET controls or MQTT /get. Use the converter from the same development branch; the v0.6 firmware does not implement these attributes.
+Samples update locally every 10 seconds when connected. No unsolicited Zigbee reports or flash writes are introduced. Read values using MQTT /get; the tested frontend did not display manual GET buttons for the diagnostic properties. Use the converter from the same development branch; the v0.6 firmware does not implement these attributes.
 
-## Test checklist (pending)
+## Test checklist (partially completed)
 
-- [ ] Compile using the existing patched PIOArduino 55.03.37 / Arduino ESP32 3.3.7 toolchain.
-- [ ] USB upload without erase on a device with the existing partition layout.
-- [ ] Verify Zigbee reconnect, retained settings and six diagnostic GET values.
+- [x] Compile using the existing patched PIOArduino 55.03.37 / Arduino ESP32 3.3.7 toolchain.
+- [x] USB upload without erase on a device with the existing partition layout.
+- [x] Verify Zigbee reconnect, retained settings on the controller and six diagnostic GET values.
 - [ ] Confirm uptime increases, minimum heap is no greater than current heap, channel matches coordinator, flash size is 4194304 B.
 - [ ] Verify reset reason after reboot and preservation of the old control attributes.
-- [ ] Check that new diagnostic properties have no SET controls.
+- [x] Check that new diagnostic properties have no SET controls (Zigbee2MQTT UI screenshot).
 - [ ] Check effect playback and existing relay behavior for regressions.
 
 Boot counter, FPS, current estimate and periodic network reporting are deferred. They need additional design and validation.
+
+## Bench evidence (2026-12-13)
+
+- Firmware source revision `1790c888` compiled successfully: 505.50 s, RAM 105672/327680 B, reported Flash usage 2124456/3145728 B.
+- USB update retained Zigbee pairing and controller configuration. Boot log confirmed v0.7.0a, cluster registration and JOIN SUCCESS. Free heap was stable at 249168 B in the observed heartbeat window.
+- Initial tests produced read timeouts on both custom and standard clusters, and a custom write timeout despite the controller applying and saving the command. Following controller reboot and converter update, all six diagnostic reads succeeded. Converter revision `966c0436` accepts the string cluster identifier "64688" in addition to numeric and named forms. The separate cause of the earlier ZCL timeouts remains unconfirmed.
+- At 01:13:27 local test time, six diagnostic values were published to MQTT and displayed in Zigbee2MQTT: uptime 685 s, free heap 249168 B, minimum free heap 232672 B, reset reason USB, Zigbee channel 15, flash size 4194304 B.
+- Remaining: repeat uptime read, verify readback of old custom attributes and reconcile cached state (speed and relay settings differed between prior serial and MQTT observations), confirm standard read/write reliability, and implement/test periodic telemetry. No automatic telemetry is claimed at this checkpoint.
