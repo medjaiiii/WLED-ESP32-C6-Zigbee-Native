@@ -246,7 +246,35 @@ const params = {
     },
 };
 
+// Diagnostics are read-only and available in firmware v0.7.0a and later.
+const diagnostics = {
+    wled_uptime: {id: 24, attr: 'uptime'},
+    wled_free_heap: {id: 25, attr: 'freeHeap'},
+    wled_min_free_heap: {id: 26, attr: 'minFreeHeap'},
+    wled_reset_reason: {id: 27, attr: 'resetReason', resetReason: true},
+    wled_zigbee_channel: {id: 28, attr: 'zigbeeChannel'},
+    wled_flash_size: {id: 29, attr: 'flashSize'},
+};
+const resetReasons = [
+    'Unknown', 'Power on', 'External reset', 'Software reset',
+    'Panic', 'Interrupt watchdog', 'Task watchdog', 'Other watchdog',
+    'Deep sleep', 'Brownout', 'SDIO', 'USB', 'JTAG', 'eFuse',
+    'Power glitch', 'CPU lockup',
+];
+
+const wledDiagnosticsGet = {
+    key: Object.keys(diagnostics),
+    convertGet: async (entity, key, meta) => {
+        const ep = meta.device.getEndpoint(ENDPOINT);
+        if (!ep) throw new Error('WLED endpoint 10 not found');
+        await ep.read(CLUSTER, [diagnostics[key].id]);
+    },
+};
+
 function decodeValue(param, value) {
+    if (param.resetReason) {
+        return resetReasons[Number(value)] ?? `Unknown (${value})`;
+    }
     if (param.hex) {
         return '#' + Number(value)
             .toString(16)
@@ -325,7 +353,7 @@ return {
 function receiveAttributes(model, msg) {
     const result = {};
 
-    for (const [key, param] of Object.entries(params)) {
+    for (const [key, param] of Object.entries({...params, ...diagnostics})) {
         const raw = msg.data[param.id]
             ?? msg.data[param.attr];
 
@@ -371,9 +399,24 @@ export default {
         },
     ],
 
-    toZigbee: [wledSet],
+    toZigbee: [wledSet, wledDiagnosticsGet],
 
     exposes: [
+        e.numeric('wled_uptime', ea.STATE | ea.GET)
+            .withLabel('Uptime').withUnit('s').withCategory('diagnostic'),
+        e.numeric('wled_free_heap', ea.STATE | ea.GET)
+            .withLabel('Free heap').withUnit('B').withCategory('diagnostic'),
+        e.numeric('wled_min_free_heap', ea.STATE | ea.GET)
+            .withLabel('Minimum free heap').withUnit('B').withCategory('diagnostic'),
+        e.text('wled_reset_reason', ea.STATE | ea.GET)
+            .withLabel('Reset reason').withCategory('diagnostic'),
+        e.numeric('wled_zigbee_channel', ea.STATE | ea.GET)
+            .withLabel('Zigbee channel')
+            .withDescription('Current channel; 0 means unknown')
+            .withCategory('diagnostic'),
+        e.numeric('wled_flash_size', ea.STATE | ea.GET)
+            .withLabel('Flash size').withUnit('B').withCategory('diagnostic'),
+
         e.enum(
             'wled_relay_enabled',
             ea.ALL,
