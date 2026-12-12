@@ -30,6 +30,7 @@ static bool fxValid(unsigned id, unsigned value)
 #include "wled_zb_hardware.h"
 #include "wled_zb_extra.h"
 #include "wled_zb_relay.h"
+#include "wled_zb_diag.h"
 
 static void fxInit()
 {
@@ -66,7 +67,7 @@ public:
   bool addFirmwareVersion()
   {
     static uint8_t version[] = {
-      6, '0', '.', '6', '.', '0', 'c'
+      6, '0', '.', '7', '.', '0', 'a'
     };
 
     auto *basic = esp_zb_cluster_list_get_cluster(
@@ -118,6 +119,8 @@ public:
         return false;
       }
     }
+
+    if (!diagAddAttributes(attrs)) return false;
 
     return esp_zb_cluster_list_add_custom_cluster(
       _cluster_list,
