@@ -392,6 +392,13 @@ export default {
             type: ['attributeReport', 'readResponse'],
             convert: receiveAttributes,
         },
+        // Herdsman may emit the name of an unknown numeric cluster as
+        // a string ("64688"), not a number (64688). Z2M matches strictly.
+        {
+            cluster: String(CLUSTER),
+            type: ['attributeReport', 'readResponse'],
+            convert: receiveAttributes,
+        },
         {
             cluster: 'manuSpecificWled',
             type: ['attributeReport', 'readResponse'],
