@@ -11,6 +11,7 @@ const paletteNames = [
 ];
 const customPaletteCount = 0;
 import {light} from 'zigbee-herdsman-converters/lib/modernExtend';
+import * as modernExtend from 'zigbee-herdsman-converters/lib/modernExtend';
 import {presets as e, access as ea} from 'zigbee-herdsman-converters/lib/exposes';
 
 const CLUSTER = 0xFCB0;
@@ -255,6 +256,27 @@ const diagnostics = {
     wled_zigbee_channel: {id: 28, attr: 'zigbeeChannel'},
     wled_flash_size: {id: 29, attr: 'flashSize'},
 };
+// Poll on the coordinator, not on the ESP32. One batched ZCL read per
+// interval; no autonomous reporting, extra flash writes or retry loop.
+// Older converter packages without the poll helper retain manual GET.
+const diagnosticsPoll = typeof modernExtend.poll === 'function'
+    ? [modernExtend.poll({
+        key: 'wled_diagnostics',
+        defaultIntervalSeconds: 120,
+        option: e.numeric('wled_diagnostics_poll_interval', ea.SET)
+            .withUnit('s')
+            .withValueMin(0)
+            .withValueMax(3600)
+            .withValueStep(120)
+            .withDescription('Diagnostics poll interval (default 120 s; 0 disables polling).'),
+        poll: async (device) => {
+            const ep = device.getEndpoint(ENDPOINT);
+            if (!ep) return;
+            await ep.read(CLUSTER, Object.values(diagnostics).map(param => param.id));
+        },
+    })]
+    : [];
+
 const resetReasons = [
     'Unknown', 'Power on', 'External reset', 'Software reset',
     'Panic', 'Interrupt watchdog', 'Task watchdog', 'Other watchdog',
@@ -376,6 +398,7 @@ export default {
     description: 'WLED Zigbee Native RGB Controller',
 
     extend: [
+        ...diagnosticsPoll,
         light({
             color: {
                 modes: ['hs'],
