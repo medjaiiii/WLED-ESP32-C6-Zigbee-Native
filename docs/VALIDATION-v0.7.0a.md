@@ -43,3 +43,14 @@ Boot counter, FPS, current estimate and periodic network reporting are deferred.
 - Initial tests produced read timeouts on both custom and standard clusters, and a custom write timeout despite the controller applying and saving the command. Following controller reboot and converter update, all six diagnostic reads succeeded. Converter revision `966c0436` accepts the string cluster identifier "64688" in addition to numeric and named forms. The separate cause of the earlier ZCL timeouts remains unconfirmed.
 - At 01:13:27 local test time, six diagnostic values were published to MQTT and displayed in Zigbee2MQTT: uptime 685 s, free heap 249168 B, minimum free heap 232672 B, reset reason USB, Zigbee channel 15, flash size 4194304 B.
 - Remaining: repeat uptime read, verify readback of old custom attributes and reconcile cached state (speed and relay settings differed between prior serial and MQTT observations), confirm standard read/write reliability, and implement/test periodic telemetry. No automatic telemetry is claimed at this checkpoint.
+
+## Lightweight coordinator polling experiment (2026-12-13)
+
+Converter revision `a3f031c1` adds optional automatic polling using the zigbee-herdsman-converters modernExtend.poll helper, when available. The tested firmware v0.7.0a is unchanged. Every 120 seconds by default, the coordinator reads all six diagnostic attributes (24–29) in one ZCL request to endpoint 10. The next poll is scheduled by the helper after completion; no additional firmware timers, flash writes, or unsolicited reports are introduced. Set the device-specific option `wled_diagnostics_poll_interval` to 0 to disable or increase the interval (up to 3600 s in the UI). Older installations without the helper retain manual GET. Compatibility with the installed Z2M version and actual batched read success remain to be tested.
+
+- [ ] Restart Z2M with the updated converter; verify normal light controls.
+- [ ] Observe at least two automatic updates with increasing uptime, without sending manual GET.
+- [ ] Confirm no ZCL timeouts or unexpected resets; compare heap and physical temperature with baseline under identical LED effect, brightness, and supply conditions.
+- [ ] Verify disabling polling works.
+
+Do not add FPS, chip temperature, current estimate, or a persistent boot counter until the basic telemetry is stable and a real need is identified. No thermal measurements or guarantees are claimed.
