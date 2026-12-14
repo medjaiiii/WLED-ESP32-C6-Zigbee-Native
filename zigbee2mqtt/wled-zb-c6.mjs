@@ -252,6 +252,8 @@ const params = {
 // separately once per startup/join, letting normal readResponse handlers publish.
 const controlIds = Object.values(params).map(p => p.id).sort((a, b) => a - b);
 const syncJobs = new Map();
+// Per-device live samples only. MQTT state can be cached across restarts.
+const pollSessions = new Map();
 const syncNamespace = 'zhc:wled-zb-c6';
 
 function scheduleControlSync(device) {
@@ -265,6 +267,8 @@ function scheduleControlSync(device) {
     if (previous) clearTimeout(previous.timer);
 
     // Allow the receive extension to start and collapse a burst of join events.
+    const session = pollSessions.get(key);
+    const baseline = session?.uptime;
     const job = {};
     syncJobs.set(key, job);
     job.timer = setTimeout(async () => {
@@ -283,6 +287,9 @@ function scheduleControlSync(device) {
                 }
             }
             if (syncJobs.get(key) === job) {
+                // An announce may already have refreshed settings since the last
+                // poll. Retire that old baseline, but preserve any newer sample.
+                if (session && session.uptime === baseline) session.uptime = undefined;
                 logger.info(`WLED settings read: ${controlIds.length} attributes from ${key}`, syncNamespace);
             }
         } catch (error) {
@@ -306,9 +313,12 @@ function syncOnEvent(event) {
         const job = syncJobs.get(data.ieeeAddr);
         if (job) clearTimeout(job.timer);
         syncJobs.delete(data.ieeeAddr);
+        pollSessions.delete(data.ieeeAddr);
     } else if (type === 'start' || type === 'deviceJoined' || type === 'deviceAnnounce' ||
         (type === 'deviceInterview' && data.status === 'successful')) {
-        if (!data.options?.disabled) scheduleControlSync(data.device);
+        if (data.options?.disabled) return;
+        if (type === 'start') pollSessions.set(data.device.ieeeAddr, {});
+        scheduleControlSync(data.device);
     }
 }
 
@@ -337,7 +347,20 @@ const diagnosticsPoll = typeof modernExtend.poll === 'function'
         poll: async (device) => {
             const ep = device.getEndpoint(ENDPOINT);
             if (!ep) return;
-            await ep.read(CLUSTER, Object.values(diagnostics).map(param => param.id));
+            const key = device.ieeeAddr;
+            const session = pollSessions.get(key);
+            const values = await ep.read(CLUSTER, Object.values(diagnostics).map(param => param.id));
+            // Ignore late replies after stop/restart. Only a fresh diagnostic
+            // read can trigger fallback, never a control reply or manual GET.
+            if (!session || session !== pollSessions.get(key)) return;
+            const field = diagnostics.wled_uptime;
+            const uptime = values?.[field.id] ?? values?.[field.attr];
+            if (!Number.isInteger(uptime) || uptime < 0 || uptime > 0xFFFFFFFF) return;
+            if (session.uptime !== undefined && uptime < session.uptime) {
+                logger.info(`WLED uptime decreased: ${session.uptime} -> ${uptime} s for ${key}`, syncNamespace);
+                scheduleControlSync(device);
+            }
+            session.uptime = uptime;
         },
     })]
     : [];

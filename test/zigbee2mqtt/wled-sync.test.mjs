@@ -175,3 +175,86 @@ test('grouped read responses decode all control IDs including relay, RGB and spe
         assert.equal(state.wled_relay_off_delay, 1000);
     }
 });
+
+function replayPoll(controller, samples) {
+    const read = controller.ep.read;
+    controller.ep.read = async (cluster, ids) => {
+        const response = await read(cluster, ids);
+        return ids[0] === 24 ? samples.shift() : response;
+    };
+}
+
+test('replay silent reset: one control pass, then only ordinary diagnostic polls', async t => {
+    const {controller, tick} = bench(t);
+    const a = controller('0x09', 120);
+    replayPoll(a, [81706, 81826, 55, 175, 295, 415, 535, 655].map(seconds => ({24: seconds})));
+    await a.emit('start');
+    await tick(3000);
+    assert.deepEqual(a.reads.flat(), controls);
+    await tick(117000);
+    await tick(120000);
+    await tick(120000);
+    assert.deepEqual(a.reads.slice(4), [diagnostics, diagnostics, diagnostics]);
+    await tick(3000);
+    assert.deepEqual(a.reads.slice(7).flat(), controls);
+    for (let i = 0; i < 5; i++) await tick(120000);
+    assert.deepEqual(a.reads.slice(11), Array(5).fill(diagnostics));
+    assert.deepEqual(warnings, []);
+});
+
+test('a completed announce sync covers the next low uptime while other devices remain independent', async t => {
+    const {controller, tick} = bench(t);
+    const a = controller('0x10', 120);
+    const b = controller('0x11', 120);
+    for (const dev of [a, b]) {
+        replayPoll(dev, [{uptime: 900}, {uptime: 20}, {uptime: 140}]);
+        await dev.emit('start');
+    }
+    await tick(3000);
+    await tick(117000);
+    await a.emit('deviceAnnounce');
+    await tick(3000);
+    assert.deepEqual(a.reads.slice(5).flat(), controls);
+    await tick(117000);
+    await tick(3000);
+    assert.deepEqual(b.reads.slice(6).flat(), controls);
+    await tick(120000);
+    assert.deepEqual(a.reads.slice(9), [diagnostics, diagnostics]);
+    assert.deepEqual(b.reads.slice(10), [diagnostics]);
+});
+
+test('missing, invalid or equal uptime does not trigger reads; zero is a valid new uptime', async t => {
+    const {controller, tick} = bench(t);
+    const a = controller('0x12', 120);
+    replayPoll(a, [{24: 500}, {}, {24: -1}, {24: null}, {24: 500}, {24: 0}]);
+    await a.emit('start');
+    await tick(3000);
+    await tick(117000);
+    for (let i = 1; i < 6; i++) await tick(120000);
+    assert.deepEqual(a.reads.slice(4), Array(6).fill(diagnostics));
+    await tick(3000);
+    assert.deepEqual(a.reads.slice(10).flat(), controls);
+});
+
+test('stop ignores late uptime replies and the next start has a fresh baseline', async t => {
+    const {controller, tick} = bench(t);
+    const dev = controller('0x13', 120);
+    const gate = Promise.withResolvers();
+    replayPoll(dev, [{24: 900}, gate.promise]);
+    await dev.emit('start');
+    await tick(3000);
+    await tick(117000);
+    await tick(120000);
+    await dev.emit('stop');
+    gate.resolve({24: 500});
+    await flush();
+    await tick(5000);
+    assert.equal(dev.reads.length, 6);
+    const next = controller('0x13', 120);
+    replayPoll(next, [{24: 30}]);
+    await next.emit('start');
+    await tick(3000);
+    await tick(117000);
+    await tick(3000);
+    assert.deepEqual(next.reads.slice(4), [diagnostics]);
+});

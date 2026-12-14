@@ -54,7 +54,7 @@ Converter revision `a3f031c1` adds optional automatic polling using the zigbee-h
 - [x] Check the supplied ten-minute polling log for ZCL timeouts, resets and heap changes.
 - [ ] Compare physical temperature with polling enabled and disabled under identical LED effect, brightness and supply conditions.
 - [x] Verify disabling polling stops automatic uptime updates while manual GET still works.
-- [ ] Verify automatic updates resume after changing the interval from 0 back to 120 s.
+- [x] Observe resumed 120 s polling after restoring the interval. An immediate live option change without a Z2M restart was not isolated.
 
 ## Polling results (2026-12-14)
 
@@ -81,7 +81,7 @@ The first supplied publication already showed speed 101 and the relay enabled. S
 
 ### Next bench checks
 
-- Look for two successive unsolicited MQTT uptime changes about 120 s apart after restoring polling. Uptime stayed at 80686 s across the manual control test. The options acknowledgement at 23:29:50 shows 120 s both before and after saving.
+- The automatic uptime cadence was confirmed in the subsequent reset test below.
 - Confirm a standard On/Off read separately via a fresh endpoint 10 `genOnOff` read response or a controlled test. The unchanged `state` value of ON in these snapshots alone cannot verify it.
 
 Do not add FPS, chip temperature, current estimate, or a persistent boot counter until the basic telemetry is stable and a real need is identified.
@@ -91,7 +91,7 @@ Do not add FPS, chip temperature, current estimate, or a persistent boot counter
 Replace only the external converter. No firmware update, erase or re-pairing is required. Back up the previous file outside the external converters directory.
 
 - On Z2M start, device join, device announce or successful interview, wait 2 s for the event burst to settle. Read endpoint 10, cluster 0xFCB0 in four sequential batches: IDs 0–5, 6–11, 12–17 and 18–23. Existing read-response converters update the state as replies arrive. These are reads only, including the Apply attribute. Standard light clusters are outside this refresh.
-- Jobs are per device. A stop cancels pending work. A failed or incomplete read ends the pass. A fresh join event during a failed pass allows one new pass. There is no periodic control refresh or timer-based retry loop. A reconnect invisible to Z2M cannot trigger the sync.
+- Jobs are per device. A stop cancels pending work. A failed or incomplete read ends the pass. A fresh join event during a failed pass allows one new pass. There is no periodic control refresh or timer-based retry loop. Without an event, a decrease in polled uptime can also trigger a one-shot read (see below).
 - The diagnostic interval still controls only IDs 24–29. Setting it to 0 leaves one-shot control sync and manual GET available.
 - Local tests: Node 24, zigbee-herdsman-converters 25.122.0 and 26.139.0, simulated endpoint. Run `node --test test/zigbee2mqtt/wled-sync.test.mjs` with the library installed locally. Seven tests passed with each version. A separate simulated ZCL read-response round trip recovered all 24 fields. See below for the first hardware test.
 
@@ -107,3 +107,17 @@ Replace only the external converter. No firmware update, erase or re-pairing is 
 - The manually requested interview succeeded at 23:45:27. Four MQTT state publications followed at 23:45:29, 23:45:32 and twice at 23:45:35. The converter logged `WLED settings read: 24 attributes` once at 23:45:35. All four batches passed the response-length check. No timeout or sync error appeared in this excerpt.
 - The MQTT snapshot before the interview already contained 24 controls and six diagnostics. Control values stayed unchanged throughout, including RGB order, WS2811 / WS2812 RGB (800 kHz), 850 mA, speed 101, and GPIO6 relay enabled, active high, 350/1000 ms. This run verifies read completion but does not demonstrate correction of a stale field.
 - A manual uptime GET at 23:44:53 returned 81666 s. Uptime advanced to 81706 s at 23:45:42. This short window does not establish a 120 s cadence. No Z2M startup or controller rejoin event was captured.
+
+#### Controller reset without an observed announce (2026-12-14)
+
+- On converter `3696db69`, the last complete sync in the supplied log belonged to the earlier interview. Automatic uptime increased from 81706 to 81826 s, fell to 55 s at 23:49:45, then increased to 175, 295, 415, 535 and 655 s. The reported reset reason changed from USB to Power on. No subsequent announce, join or control sync was visible through 23:59:48. Unchanged MQTT control fields could still be cached.
+- Diagnostic polling continued across the reboot. MQTT publication intervals were 120–123 s. The underlying reason for the missing event is unknown.
+
+#### Uptime fallback (2026-12-15, pending hardware verification)
+
+Each device compares live uptime samples from the existing diagnostic poll. A decrease schedules one ordinary control sync. A successful event sync retires the preceding baseline to avoid reading the same settings again. Manual GET and cached MQTT state never trigger this fallback. No additional periodic traffic, firmware changes or persistent state are required.
+
+The first live sample establishes a baseline. No decrease can be detected with polling disabled, before that sample, or if the new uptime has already reached the previous value. Startup and join-related sync remain independent of polling.
+
+- [x] Replay the observed uptime sequence with a simulated endpoint. Expect exactly one extra set of four control reads. All 11 tests passed on zigbee-herdsman-converters 25.122.0 and 26.139.0.
+- [ ] Restart Z2M with the new converter, wait for the startup sync and a live automatic uptime sample above 120 s. Reset the controller once. Without manual GET or interview, look for a single new 24-attribute read after announce or after `WLED uptime decreased`. Verify subsequent polls do not repeat it.
