@@ -29,12 +29,13 @@ Samples update locally every 10 seconds when connected. No unsolicited Zigbee re
 - [x] Compile using the existing patched PIOArduino 55.03.37 / Arduino ESP32 3.3.7 toolchain.
 - [x] USB upload without erase on a device with the existing partition layout.
 - [x] Verify Zigbee reconnect, retained settings on the controller and six diagnostic GET values.
-- [ ] Confirm uptime increases, minimum heap is no greater than current heap, channel matches coordinator, flash size is 4194304 B.
+- [x] Confirm uptime increases, minimum heap is no greater than current heap, and flash size is 4194304 B.
+- [ ] Compare the reported Zigbee channel (15) with the coordinator configuration.
 - [ ] Verify reset reason after reboot and preservation of the old control attributes.
 - [x] Check that new diagnostic properties have no SET controls (Zigbee2MQTT UI screenshot).
 - [ ] Check effect playback and existing relay behavior for regressions.
 
-Boot counter, FPS, current estimate and periodic network reporting are deferred. They need additional design and validation.
+Boot counter, FPS, current estimate and device-initiated periodic reporting are deferred. They need additional design and validation.
 
 ## Bench evidence (2026-12-13)
 
@@ -46,11 +47,24 @@ Boot counter, FPS, current estimate and periodic network reporting are deferred.
 
 ## Lightweight coordinator polling experiment (2026-12-13)
 
-Converter revision `a3f031c1` adds optional automatic polling using the zigbee-herdsman-converters modernExtend.poll helper, when available. The tested firmware v0.7.0a is unchanged. Every 120 seconds by default, the coordinator reads all six diagnostic attributes (24–29) in one ZCL request to endpoint 10. The next poll is scheduled by the helper after completion; no additional firmware timers, flash writes, or unsolicited reports are introduced. Set the device-specific option `wled_diagnostics_poll_interval` to 0 to disable or increase the interval (up to 3600 s in the UI). Older installations without the helper retain manual GET. Compatibility with the installed Z2M version and actual batched read success remain to be tested.
+Converter revision `a3f031c1` adds optional automatic polling using the zigbee-herdsman-converters modernExtend.poll helper, when available. The tested firmware v0.7.0a is unchanged. Every 120 seconds by default, the coordinator reads all six diagnostic attributes (24–29) in one ZCL request to endpoint 10. The next poll is scheduled by the helper after completion; no additional firmware timers, flash writes, or unsolicited reports are introduced. Set the device-specific option `wled_diagnostics_poll_interval` to 0 to disable or increase the interval (up to 3600 s in the UI). Older installations without the helper retain manual GET. See the bench results below for the tested Z2M installation.
 
 - [ ] Restart Z2M with the updated converter; verify normal light controls.
-- [ ] Observe at least two automatic updates with increasing uptime, without sending manual GET.
-- [ ] Confirm no ZCL timeouts or unexpected resets; compare heap and physical temperature with baseline under identical LED effect, brightness, and supply conditions.
-- [ ] Verify disabling polling works.
+- [x] Observe at least two automatic updates with increasing uptime, without sending manual GET.
+- [x] Check the supplied ten-minute polling log for ZCL timeouts, resets and heap changes.
+- [ ] Compare physical temperature with polling enabled and disabled under identical LED effect, brightness and supply conditions.
+- [x] Verify disabling polling stops automatic uptime updates while manual GET still works.
+- [ ] Verify automatic updates resume after changing the interval from 0 back to 120 s.
 
-Do not add FPS, chip temperature, current estimate, or a persistent boot counter until the basic telemetry is stable and a real need is identified. No thermal measurements or guarantees are claimed.
+## Polling results (2026-12-14)
+
+- Six consecutive MQTT state publications from 23:08:12 to 23:18:12 local time carried uptime values of 79456, 79576, 79696, 79816, 79936 and 80056 s. All five intervals and uptime increments were 120 s. Saving the existing 120 s setting at 23:12:07 did not interrupt the sequence.
+- Free heap was 249168 B and minimum free heap was 232672 B in all six publications. No timeout or reset appeared in this window. The board temperature was estimated at about 40 °C during polling. No controlled comparison was made.
+- The tester observed that uptime stopped updating automatically at interval 0 and refreshed on manual request. The interval was then restored to 120 s. The local serial heartbeat continues every 10 s independently.
+- A mock endpoint test of the converter verified a single read of IDs 24–29 per poll callback and individual GET mappings for IDs 2, 19, 21, 22 and 23. This test did not exercise the radio or scheduler.
+
+### Next bench check
+
+Watch for two fresh uptime values about 120 s apart without manual requests. Then read standard `state` and the custom `wled_speed`, `wled_relay_enabled`, `wled_relay_polarity`, `wled_relay_on_delay` and `wled_relay_off_delay` properties via MQTT `/get`. Check for read responses and timeouts. Compare with serial settings from the same boot before changing any controls. The diagnostic poll only requests IDs 24–29. Other fields in the MQTT state can be cached.
+
+Do not add FPS, chip temperature, current estimate, or a persistent boot counter until the basic telemetry is stable and a real need is identified.
