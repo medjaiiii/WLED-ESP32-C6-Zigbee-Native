@@ -93,10 +93,17 @@ Replace only the external converter. No firmware update, erase or re-pairing is 
 - On Z2M start, device join, device announce or successful interview, wait 2 s for the event burst to settle. Read endpoint 10, cluster 0xFCB0 in four sequential batches: IDs 0–5, 6–11, 12–17 and 18–23. Existing read-response converters update the state as replies arrive. These are reads only, including the Apply attribute. Standard light clusters are outside this refresh.
 - Jobs are per device. A stop cancels pending work. A failed or incomplete read ends the pass. A fresh join event during a failed pass allows one new pass. There is no periodic control refresh or timer-based retry loop. A reconnect invisible to Z2M cannot trigger the sync.
 - The diagnostic interval still controls only IDs 24–29. Setting it to 0 leaves one-shot control sync and manual GET available.
-- Local tests: Node 24, zigbee-herdsman-converters 25.122.0 and 26.139.0, simulated endpoint. Run `node --test test/zigbee2mqtt/wled-sync.test.mjs` with the library installed locally. Seven tests passed with each version. A separate simulated ZCL read-response round trip recovered all 24 fields. Radio testing is pending.
+- Local tests: Node 24, zigbee-herdsman-converters 25.122.0 and 26.139.0, simulated endpoint. Run `node --test test/zigbee2mqtt/wled-sync.test.mjs` with the library installed locally. Seven tests passed with each version. A separate simulated ZCL read-response round trip recovered all 24 fields. See below for the first hardware test.
 
 ### Hardware validation
 
+- [x] Confirm a successful device interview triggers a single complete 24-attribute read on the ESP32-C6.
 - [ ] Restart Z2M without sending manual GET. Check the log for `WLED settings read: 24 attributes` once for the device. Confirm speed, relay, RGB, hardware and current-limit values in MQTT. On failure look for `WLED settings sync stopped`.
 - [ ] Observe a controller rejoin/announce and confirm one new sync. Check for unsolicited relay switching, effect changes or duplicate reads.
 - [ ] Verify ordinary diagnostic polling and manual GET still work. With interval 0, control sync should run once on startup and no periodic diagnostic updates should follow.
+
+#### Interview-triggered sync (2026-12-14)
+
+- The manually requested interview succeeded at 23:45:27. Four MQTT state publications followed at 23:45:29, 23:45:32 and twice at 23:45:35. The converter logged `WLED settings read: 24 attributes` once at 23:45:35. All four batches passed the response-length check. No timeout or sync error appeared in this excerpt.
+- The MQTT snapshot before the interview already contained 24 controls and six diagnostics. Control values stayed unchanged throughout, including RGB order, WS2811 / WS2812 RGB (800 kHz), 850 mA, speed 101, and GPIO6 relay enabled, active high, 350/1000 ms. This run verifies read completion but does not demonstrate correction of a stale field.
+- A manual uptime GET at 23:44:53 returned 81666 s. Uptime advanced to 81706 s at 23:45:42. This short window does not establish a 120 s cadence. No Z2M startup or controller rejoin event was captured.
