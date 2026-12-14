@@ -1,5 +1,6 @@
 #pragma once
 
+static constexpr char WLED_ZB_VERSION[] = "0.7.0-beta";
 static constexpr uint16_t WLED_FX_CLUSTER = 0xFCB0;
 
 static uint8_t fxValues[4] = {0, 0, 128, 128};
@@ -66,9 +67,12 @@ public:
 
   bool addFirmwareVersion()
   {
-    static uint8_t version[] = {
-      6, '0', '.', '7', '.', '0', 'a'
-    };
+    // ZCL SWBuildID is a length-prefixed string of up to 16 characters.
+    constexpr size_t length = sizeof(WLED_ZB_VERSION) - 1;
+    static_assert(length <= 16, "SWBuildID too long");
+    static uint8_t version[1 + length];
+    version[0] = length;
+    memcpy(version + 1, WLED_ZB_VERSION, length);
 
     auto *basic = esp_zb_cluster_list_get_cluster(
       _cluster_list,
@@ -204,6 +208,7 @@ static void fxApply()
   );
 }
 
+#if defined(WLED_ZB_DUMP_CATALOG) && WLED_ZB_DUMP_CATALOG
 static void fxDumpCatalog()
 {
   DynamicJsonDocument doc(16384);
@@ -236,13 +241,11 @@ static void fxDumpCatalog()
     (unsigned)customPalettes.size()
   );
 }
+#endif
 
 static void fxTick()
 {
   static bool first = true;
-  static bool dump1 = false;
-  static bool dump2 = false;
-
   bool changed = first;
   first = false;
 
@@ -303,6 +306,9 @@ static void fxTick()
     fxChangedAt = millis();
   }
 
+#if defined(WLED_ZB_DUMP_CATALOG) && WLED_ZB_DUMP_CATALOG
+  static bool dump1 = false;
+  static bool dump2 = false;
   if (!dump1 && millis() >= 15000) {
     dump1 = true;
     fxDumpCatalog();
@@ -312,11 +318,5 @@ static void fxTick()
     dump2 = true;
     fxDumpCatalog();
   }
+#endif
 }
-
-
-
-
-
-
-

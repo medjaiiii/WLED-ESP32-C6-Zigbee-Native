@@ -1,92 +1,23 @@
-# Zigbee RGB Light Usermod
+# WLED Zigbee Native usermod
 
-This usermod exposes WLED as a **Zigbee Home Automation (HA) Color Dimmable Light**, allowing any Zigbee coordinator (Zigbee2MQTT, ZHA, deCONZ, etc.) to control:
+This fork targets an ESP32-C6 with 4 MB flash. The tested configuration runs as a native Zigbee router with Wi-Fi disabled. Firmware features and build instructions are in the [English](../../readme.md) and [Russian](../../README.ru.md) guides.
 
-| Zigbee Cluster | Function |
-|---|---|
-| On/Off (0x0006) | Power on / off |
-| Level Control (0x0008) | Brightness (0–254) |
-| Color Control (0x0300) | Hue + Saturation → RGB via WLED's `colorHStoRGB()` |
+Use the supplied [PlatformIO configuration](../../platformio_override.zigbee.ini.example), custom partition table and [dependency patches](../../scripts/apply_patches.py). Building with only the usermod name in a generic WLED profile is insufficient. Pair it with the matching [Zigbee2MQTT converter](../../zigbee2mqtt/wled-zb-c6.mjs).
 
-## Hardware Requirements
+## Endpoint 10
 
-* **ESP32-C6** — the only ESP32 variant with a native IEEE 802.15.4 radio required for Zigbee.
-* Standard WS2812B / SK6812 / NeoPixel LED strip connected to a GPIO on the C6.
+| Cluster | Purpose |
+| --- | --- |
+| 0x0000 | Device identification and firmware SWBuildID |
+| 0x0006 | On/off |
+| 0x0008 | Brightness |
+| 0x0300 | Color control |
+| 0xFCB0 | Custom WLED controls (IDs 0–23) and read-only diagnostics (IDs 24–29) |
 
-> **Note:** Classic ESP32, ESP32-S2, ESP32-S3, ESP32-C3, and ESP8266 do **not** have an 802.15.4 radio and cannot run this usermod.
+The firmware refreshes local diagnostic values every 10 seconds while connected. The converter reads them over Zigbee in a single request every 120 seconds by default. Local serial heartbeats at 115200 baud are independent of network polling.
 
-## Enabling the Usermod
+## Development
 
-Add `zigbee_rgb_light` to the `custom_usermods` option in your PlatformIO environment:
+To regenerate the catalog lists in Serial, set `-D WLED_ZB_DUMP_CATALOG=1` under the environment's build_flags and rebuild. The two dumps run after 15 and 60 seconds. Omit the flag for release builds.
 
-```ini
-custom_usermods = zigbee_rgb_light
-```
-
-The usermod's `library.json` declares the required Zigbee library dependencies (`esp-zigbee-lib` and `esp-zboss-lib`), which PlatformIO will resolve automatically.
-
-The entire implementation is guarded by `#ifdef CONFIG_IDF_TARGET_ESP32C6`, so including the usermod on a non-C6 target is harmless (the code is simply excluded).
-
-## WiFi / Zigbee Coexistence
-
-The ESP32-C6 has **separate radios** for WiFi (2.4 GHz) and IEEE 802.15.4 (Zigbee). Both can operate simultaneously, so WLED's WiFi-based features (web UI, MQTT, HTTP API, etc.) continue to work alongside Zigbee.
-
-However, because both radios share the 2.4 GHz band, you may see minor throughput reduction under heavy traffic. In practice this is rarely noticeable for LED control workloads.
-
-### Tips
-
-* Keep the Zigbee coordinator close to the C6 device to maintain a strong 802.15.4 link.
-* If you experience connectivity issues, try separating the WiFi and Zigbee channels (Zigbee channels 15, 20, or 25 have the least overlap with WiFi channels 1, 6, and 11).
-
-## `platformio_override.ini` Example for ESP32-C6
-
-Create or edit `platformio_override.ini` in the project root:
-
-```ini
-; platformio_override.ini  –  Zigbee RGB Light on ESP32-C6
-[env:esp32c6_zigbee]
-extends = esp32c6
-board = esp32-c6-devkitm-1
-build_flags = ${esp32c6.build_flags}
-  -D WLED_RELEASE_NAME=\"ESP32C6_Zigbee\"
-custom_usermods = zigbee_rgb_light
-```
-
-## Configuration
-
-Once flashed, the usermod adds a **ZigbeeRGBLight** section to the WLED settings JSON (`cfg.json`):
-
-```json
-{
-  "ZigbeeRGBLight": {
-    "enabled": true
-  }
-}
-```
-
-You can enable or disable the Zigbee light endpoint without reflashing.
-
-## How It Works
-
-1. On boot, a dedicated **FreeRTOS task** is created that initialises the Zigbee stack (`esp_zb_start`) and continuously runs `esp_zb_main_loop_iteration`.
-2. When the coordinator writes to the On/Off, Level Control, or Color Control cluster attributes, the Zigbee stack fires an **attribute-set callback** which caches the new values.
-3. On the next iteration of the WLED main `loop()`, the cached values are applied to the strip:
-   * **On/Off** → sets `bri` to 0 (off) or the last level (on).
-   * **Level Control** → maps the Zigbee level (0–254) to WLED brightness.
-   * **Color Control** → converts Zigbee hue (0–254) and saturation (0–254) to RGB using the existing `colorHStoRGB()` helper.
-
-## Customisation Defines
-
-| Define | Default | Description |
-|---|---|---|
-| `ZIGBEE_RGB_LIGHT_ENDPOINT` | `10` | Zigbee endpoint number for the light |
-| `ZIGBEE_TASK_STACK_SIZE` | `4096` | FreeRTOS task stack size (bytes) |
-| `ZIGBEE_TASK_PRIORITY` | `5` | FreeRTOS task priority |
-
-Override them in `build_flags` if needed:
-
-```ini
-build_flags =
-  -D ZIGBEE_RGB_LIGHT_ENDPOINT=1
-  -D ZIGBEE_TASK_STACK_SIZE=8192
-```
+See [bench notes](../../docs/VALIDATION-v0.7.0a.md) for diagnostic IDs, control synchronization and test coverage.

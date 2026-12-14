@@ -38,3 +38,39 @@ Use a suitable external supply for the LED strip. Connect grounds, use an approp
 Если готовый установочный образ опубликован и проверен, он записывается с адреса 0x0. Образ только приложения подходит лишь для устройств с уже установленной идентичной разметкой. Не используйте его для первичной установки. OTA пока нет.
 
 Не подключайте 12 В к ESP32. Используйте общий GND и подходящий преобразователь уровней сигнала DATA (в испытанном варианте GPIO2). Реле пока не испытано под нагрузкой; оставляйте отключённым до проверки схемы. Расчётное ограничение тока не заменяет предохранитель.
+
+## 0.7.0-beta · USB update / Обновление по USB
+
+Use esptool 5.x. Replace COM6 with the actual port. Close any serial monitor first. Keep the backup private. Confirm the layout against `partitions_wled_zigbee_4mb.csv` in the source tree. Do not run erase-flash.
+
+Используйте esptool 5.x. Укажите фактический порт вместо COM6 и закройте монитор порта. Сверьте разметку с `partitions_wled_zigbee_4mb.csv`. Сохраните резервную копию под уникальным именем вне каталога релиза. Не выполняйте erase-flash.
+
+**Check the extracted files first / Сначала проверьте файлы распакованного архива (PowerShell)**
+
+```powershell
+$ErrorActionPreference = 'Stop'
+Get-Content -LiteralPath .\SHA256SUMS.txt | ForEach-Object {
+    if ($_ -notmatch '^([a-fA-F0-9]{64})  ([a-zA-Z0-9_.-]+)$') { throw "Invalid manifest" }
+    $expected, $file = $Matches[1], $Matches[2]
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
+        throw "SHA256 mismatch: $file"
+    }
+}
+```
+
+**Backup / Резервная копия (PowerShell)**
+
+```powershell
+$backup = Join-Path $HOME ("WLED-private-{0}.bin" -f (Get-Date -Format yyyyMMdd-HHmmss))
+py -m esptool --chip esp32c6 --port COM6 read-flash 0 0x400000 $backup
+if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $backup).Length -ne 4194304) { throw "Backup failed" }
+```
+
+**Application only / Только приложение** — existing identical layout only. Run from the extracted release directory. / Только для уже установленной идентичной разметки. Выполняйте из распакованного каталога.
+
+```powershell
+py -m esptool --chip esp32c6 --port COM6 write-flash 0x10000 WLED-Zigbee-Native-v0.7.0-beta-firmware.bin
+if ($LASTEXITCODE -ne 0) { throw "Upload failed" }
+```
+
+The factory image is a separate destructive installation option for a spare board. Its blank-flash boot is still unverified. / Образ factory предназначен для отдельной полной установки на запасную плату. Он удаляет настройки и сопряжение. Запуск на пустой Flash пока не проверен.

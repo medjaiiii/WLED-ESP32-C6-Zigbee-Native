@@ -4,7 +4,7 @@
 
 The milestones below are tentative, not release dates or guarantees. / Этапы предварительные, без обещания конкретных сроков.
 
-## 0.6.0c — current experimental beta / текущая экспериментальная бета
+## 0.6.0c — first experimental beta / первая экспериментальная бета
 
 - [x] Native Zigbee router and Zigbee2MQTT integration / Нативный Zigbee-роутер и интеграция Zigbee2MQTT
 - [x] On/off, brightness, HS and three RGB colors / Питание, яркость, HS и три RGB-цвета
@@ -23,8 +23,9 @@ The milestones below are tentative, not release dates or guarantees. / Этап�
 - [ ] Relay electrical and sequencing tests, including reboot and rapid switching / Испытания реле, включая перезапуск и быстрое переключение
 - [ ] Fresh pairing on multiple Zigbee channels / Первичное подключение на разных каналах
 - [ ] Full factory reset distinct from network reset / Полный заводской сброс отдельно от сброса сети
-- [ ] Uptime, heap and device diagnostics / Uptime, свободная память и диагностика
-- [ ] More robust attribute synchronization, configuration validation and persistence / Синхронизация атрибутов, валидация и сохранение
+- [x] Uptime, heap and device diagnostics / Uptime, свободная память и диагностика
+- [x] Grouped settings refresh on startup, join events and detected reboot / Групповое чтение настроек при запуске, подключении и обнаружении перезагрузки
+- [ ] Further configuration validation and persistence checks / Дополнительная проверка валидации и сохранения настроек
 - [ ] Reproducible CI build and dependency/license review / Воспроизводимая CI-сборка и проверка зависимостей и лицензий
 
 ## 0.8.x — everyday usability / удобство

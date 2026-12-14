@@ -209,7 +209,7 @@ public:
   void setup() override
   {
     Serial.begin(115200);
-    Serial.println("WLED Zigbee Native v0.7.0a");
+    Serial.printf("WLED Zigbee Native v%s\n", WLED_ZB_VERSION);
 
     if (prefs.begin("wledzb", true)) {
       if (prefs.getBytesLength("light") == sizeof(target)) {

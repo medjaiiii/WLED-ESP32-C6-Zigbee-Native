@@ -2,7 +2,7 @@
 
 **English** | [Русский](README.ru.md)
 
-[Roadmap](ROADMAP.md) · [Flashing guide](docs/FLASHING.md) · [Beta release notes](https://github.com/medjaiiii/WLED-ESP32-C6-Zigbee-Native/releases/tag/v0.6.0c-beta)
+[Roadmap](ROADMAP.md) · [Flashing guide](docs/FLASHING.md) · [0.7.0-beta changes](docs/RELEASE-v0.7.0-beta.md)
 
 **Addressable LED lighting. Native Zigbee. No Wi-Fi required.**
 
@@ -16,6 +16,8 @@ native Zigbee connectivity.
 
 - Native Zigbee control without Wi-Fi
 - Zigbee2MQTT integration
+- Six read-only diagnostics with adjustable polling
+- Automatic refresh of 24 settings on Zigbee2MQTT startup and detected reboots
 - Full WLED effects catalog
 - 72 built-in color palettes
 - Adjustable effect speed and intensity
@@ -121,6 +123,19 @@ The device is identified as:
 - Manufacturer: Medjai
 - Model: WLED-ZB-C6
 
+### Diagnostics and settings refresh
+
+Use the converter from the same release as the firmware. The device option
+`wled_diagnostics_poll_interval` defaults to 120 seconds. One coordinator
+request reads uptime, free and minimum free heap, reset reason, Zigbee
+channel and flash size. Set it to `0` to keep only manual diagnostics
+and event-driven settings refresh.
+
+Z2M startup, join, announce or a successful interview triggers four grouped
+reads of the 24 settings. A drop in uptime between two automatic polls also
+triggers a refresh. A reboot before the first poll may go undetected.
+See [release notes](docs/RELEASE-v0.7.0-beta.md) for limitations.
+
 ### Zigbee channel
 
 The default build is configured to scan all Zigbee channels (11–26).
@@ -134,7 +149,7 @@ add this build flag, for example:
 
 ## Current status
 
-Version: 0.6.0c - Experimental Beta
+This branch prepares the experimental 0.7.0-beta build.
 
 The prototype has been tested on real hardware.
 An earlier development build ran for more than 21 hours
@@ -143,7 +158,7 @@ and patched dependencies has also completed successfully.
 
 This is not a production-ready firmware release.
 
-[Public pre-release v0.6.0c-beta](https://github.com/medjaiiii/WLED-ESP32-C6-Zigbee-Native/releases/tag/v0.6.0c-beta). A clean build is confirmed, but the merged factory image has not yet been boot-tested on blank hardware. Third-party binary redistribution review is pending. Until these checks are complete, prefer building from source; the factory image overwrites all 4 MB of flash, including settings and Zigbee pairing data.
+[Previous release v0.6.0c-beta](https://github.com/medjaiiii/WLED-ESP32-C6-Zigbee-Native/releases/tag/v0.6.0c-beta). A clean build is confirmed, but the merged factory image has not yet been boot-tested on blank hardware. Third-party binary redistribution review is pending. Until these checks are complete, prefer building from source; the factory image overwrites all 4 MB of flash, including settings and Zigbee pairing data.
 
 ## Known limitations
 
