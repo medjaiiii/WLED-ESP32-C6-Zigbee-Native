@@ -98,7 +98,7 @@ Replace only the external converter. No firmware update, erase or re-pairing is 
 ### Hardware validation
 
 - [x] Confirm a successful device interview triggers a single complete 24-attribute read on the ESP32-C6.
-- [ ] Restart Z2M without sending manual GET. Check the log for `WLED settings read: 24 attributes` once for the device. Confirm speed, relay, RGB, hardware and current-limit values in MQTT. On failure look for `WLED settings sync stopped`.
+- [x] Restart Z2M without sending manual GET. Check the log for `WLED settings read: 24 attributes` once for the device. Confirm speed, relay, RGB, hardware and current-limit values in MQTT. On failure look for `WLED settings sync stopped`.
 - [ ] Observe a controller rejoin/announce and confirm one new sync. Check for unsolicited relay switching, effect changes or duplicate reads.
 - [ ] Verify ordinary diagnostic polling and manual GET still work. With interval 0, control sync should run once on startup and no periodic diagnostic updates should follow.
 
@@ -120,4 +120,10 @@ Each device compares live uptime samples from the existing diagnostic poll. A de
 The first live sample establishes a baseline. No decrease can be detected with polling disabled, before that sample, or if the new uptime has already reached the previous value. Startup and join-related sync remain independent of polling.
 
 - [x] Replay the observed uptime sequence with a simulated endpoint. Expect exactly one extra set of four control reads. All 11 tests passed on zigbee-herdsman-converters 25.122.0 and 26.139.0.
-- [ ] Restart Z2M with the new converter, wait for the startup sync and a live automatic uptime sample above 120 s. Reset the controller once. Without manual GET or interview, look for a single new 24-attribute read after announce or after `WLED uptime decreased`. Verify subsequent polls do not repeat it.
+- [ ] With Z2M still running and a fresh automatic uptime sample above 120 s, reset only the controller once. Without manual GET or interview, look for a single new 24-attribute read after announce or after `WLED uptime decreased`. Verify subsequent polls do not repeat it.
+
+#### Startup and reset before first poll (2026-12-15)
+
+- The saved converter matched `dad2c871` apart from trailing whitespace. Z2M restarted at 00:04:19. Four state messages followed at 00:04:23–24 and a single 24-attribute success log appeared at 00:04:24. All 24 control fields were present, including speed 101, GPIO6 active high, 350/1000 ms, RGB order, 20 pixels on GPIO2 and 850 mA.
+- The startup snapshots carried cached uptime 895 s. Control reads request IDs 0–23 only. The first automatic diagnostic reply after startup already showed 55 s at 00:06:21, followed by 175 s at 00:08:21 and 295 s at 00:10:22. There was no observed announce or second control sync.
+- The reset occurred before a live baseline was available. This verifies startup sync and ordinary polling. A reset between two live polls still needs hardware confirmation.
