@@ -63,8 +63,25 @@ Converter revision `a3f031c1` adds optional automatic polling using the zigbee-h
 - The tester observed that uptime stopped updating automatically at interval 0 and refreshed on manual request. The interval was then restored to 120 s. The local serial heartbeat continues every 10 s independently.
 - A mock endpoint test of the converter verified a single read of IDs 24–29 per poll callback and individual GET mappings for IDs 2, 19, 21, 22 and 23. This test did not exercise the radio or scheduler.
 
-### Next bench check
+## Control readback (2026-12-14)
 
-Watch for two fresh uptime values about 120 s apart without manual requests. Then read standard `state` and the custom `wled_speed`, `wled_relay_enabled`, `wled_relay_polarity`, `wled_relay_on_delay` and `wled_relay_off_delay` properties via MQTT `/get`. Check for read responses and timeouts. Compare with serial settings from the same boot before changing any controls. The diagnostic poll only requests IDs 24–29. Other fields in the MQTT state can be cached.
+- [x] Verify that manual GET refreshes the five previously inconsistent custom values.
+
+The MQTT state published before the test and the final state at 23:29:34 differed as follows. The final values match earlier serial observations. No same-boot serial capture accompanied this GET.
+
+| Property | Earlier MQTT value | After GET |
+| --- | --- | --- |
+| `wled_speed` | 100 | 101 |
+| `wled_relay_enabled` | Disabled | Enabled |
+| `wled_relay_polarity` | Active LOW | Active HIGH |
+| `wled_relay_on_delay` | 1000 ms | 350 ms |
+| `wled_relay_off_delay` | 1900 ms | 1000 ms |
+
+The first supplied publication already showed speed 101 and the relay enabled. Subsequent publications updated polarity and then each delay. The converter reads each requested control separately. These snapshots are consistent with stale cached values being replaced as replies arrive. The earlier reason for the stale values is unresolved. Diagnostic polling reads only IDs 24–29.
+
+### Next bench checks
+
+- Look for two successive unsolicited MQTT uptime changes about 120 s apart after restoring polling. Uptime stayed at 80686 s across the manual control test. The options acknowledgement at 23:29:50 shows 120 s both before and after saving.
+- Confirm a standard On/Off read separately via a fresh endpoint 10 `genOnOff` read response or a controlled test. The unchanged `state` value of ON in these snapshots alone cannot verify it.
 
 Do not add FPS, chip temperature, current estimate, or a persistent boot counter until the basic telemetry is stable and a real need is identified.
