@@ -10,6 +10,7 @@ const paletteNames = [
 "Candy2","Traffic Light"
 ];
 const customPaletteCount = 0;
+import {logger} from 'zigbee-herdsman-converters/lib/logger';
 import {light} from 'zigbee-herdsman-converters/lib/modernExtend';
 import * as modernExtend from 'zigbee-herdsman-converters/lib/modernExtend';
 import {presets as e, access as ea} from 'zigbee-herdsman-converters/lib/exposes';
@@ -247,6 +248,70 @@ const params = {
     },
 };
 
+// A diagnostic poll does not refresh the cached control fields. Read those
+// separately once per startup/join, letting normal readResponse handlers publish.
+const controlIds = Object.values(params).map(p => p.id).sort((a, b) => a - b);
+const syncJobs = new Map();
+const syncNamespace = 'zhc:wled-zb-c6';
+
+function scheduleControlSync(device) {
+    const key = device.ieeeAddr;
+    const previous = syncJobs.get(key);
+    if (previous?.running) {
+        // An announce while an offline read is timing out can signal recovery.
+        previous.rejoined = device;
+        return;
+    }
+    if (previous) clearTimeout(previous.timer);
+
+    // Allow the receive extension to start and collapse a burst of join events.
+    const job = {};
+    syncJobs.set(key, job);
+    job.timer = setTimeout(async () => {
+        if (syncJobs.get(key) !== job) return;
+        job.running = true;
+        let failed = false;
+        try {
+            const ep = device.getEndpoint(ENDPOINT);
+            if (!ep) throw new Error('endpoint 10 missing');
+            for (let i = 0; i < controlIds.length; i += 6) {
+                if (syncJobs.get(key) !== job) return;
+                const ids = controlIds.slice(i, i + 6);
+                const result = await ep.read(CLUSTER, ids, {sendPolicy: 'immediate'});
+                if (Object.keys(result).length !== ids.length) {
+                    throw new Error(`incomplete response for IDs ${ids.join(',')}`);
+                }
+            }
+            if (syncJobs.get(key) === job) {
+                logger.info(`WLED settings read: ${controlIds.length} attributes from ${key}`, syncNamespace);
+            }
+        } catch (error) {
+            failed = true;
+            if (syncJobs.get(key) === job) {
+                logger.warning(`WLED settings sync stopped for ${key}: ${error}`, syncNamespace);
+            }
+        } finally {
+            if (syncJobs.get(key) === job) {
+                syncJobs.delete(key);
+                if (failed && job.rejoined) scheduleControlSync(job.rejoined);
+            }
+        }
+    }, 2000);
+    job.timer.unref();
+}
+
+function syncOnEvent(event) {
+    const {type, data} = event;
+    if (type === 'stop') {
+        const job = syncJobs.get(data.ieeeAddr);
+        if (job) clearTimeout(job.timer);
+        syncJobs.delete(data.ieeeAddr);
+    } else if (type === 'start' || type === 'deviceJoined' || type === 'deviceAnnounce' ||
+        (type === 'deviceInterview' && data.status === 'successful')) {
+        if (!data.options?.disabled) scheduleControlSync(data.device);
+    }
+}
+
 // Diagnostics are read-only and available in firmware v0.7.0a and later.
 const diagnostics = {
     wled_uptime: {id: 24, attr: 'uptime'},
@@ -397,6 +462,7 @@ export default {
     vendor: 'Medjai',
     description: 'WLED Zigbee Native RGB Controller',
 
+    onEvent: syncOnEvent,
     extend: [
         ...diagnosticsPoll,
         light({

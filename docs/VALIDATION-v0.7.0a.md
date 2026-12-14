@@ -85,3 +85,18 @@ The first supplied publication already showed speed 101 and the relay enabled. S
 - Confirm a standard On/Off read separately via a fresh endpoint 10 `genOnOff` read response or a controlled test. The unchanged `state` value of ON in these snapshots alone cannot verify it.
 
 Do not add FPS, chip temperature, current estimate, or a persistent boot counter until the basic telemetry is stable and a real need is identified.
+
+## One-shot control sync (2026-12-14, development converter)
+
+Replace only the external converter. No firmware update, erase or re-pairing is required. Back up the previous file outside the external converters directory.
+
+- On Z2M start, device join, device announce or successful interview, wait 2 s for the event burst to settle. Read endpoint 10, cluster 0xFCB0 in four sequential batches: IDs 0–5, 6–11, 12–17 and 18–23. Existing read-response converters update the state as replies arrive. These are reads only, including the Apply attribute. Standard light clusters are outside this refresh.
+- Jobs are per device. A stop cancels pending work. A failed or incomplete read ends the pass. A fresh join event during a failed pass allows one new pass. There is no periodic control refresh or timer-based retry loop. A reconnect invisible to Z2M cannot trigger the sync.
+- The diagnostic interval still controls only IDs 24–29. Setting it to 0 leaves one-shot control sync and manual GET available.
+- Local tests: Node 24, zigbee-herdsman-converters 25.122.0 and 26.139.0, simulated endpoint. Run `node --test test/zigbee2mqtt/wled-sync.test.mjs` with the library installed locally. Seven tests passed with each version. A separate simulated ZCL read-response round trip recovered all 24 fields. Radio testing is pending.
+
+### Hardware validation
+
+- [ ] Restart Z2M without sending manual GET. Check the log for `WLED settings read: 24 attributes` once for the device. Confirm speed, relay, RGB, hardware and current-limit values in MQTT. On failure look for `WLED settings sync stopped`.
+- [ ] Observe a controller rejoin/announce and confirm one new sync. Check for unsolicited relay switching, effect changes or duplicate reads.
+- [ ] Verify ordinary diagnostic polling and manual GET still work. With interval 0, control sync should run once on startup and no periodic diagnostic updates should follow.
