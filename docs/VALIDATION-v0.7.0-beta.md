@@ -1,6 +1,6 @@
 # v0.7.0-beta · Release candidate
 
-Source base: `cda5c7af` with the beta version and serial catalog changes in this commit. [Earlier bench results](VALIDATION-v0.7.0a.md) refer to development firmware. No device was flashed as part of this build.
+Source base: `cda5c7af` with the beta version and serial catalog changes in `42666ff0`. [Earlier bench results](VALIDATION-v0.7.0a.md) refer to development firmware. No device was flashed as part of this build.
 
 ## Local verification · 2026-12-15
 
@@ -15,12 +15,21 @@ Source base: `cda5c7af` with the beta version and serial catalog changes in this
 | firmware | 2241312 | `1d9324ba085a5aec7275f1e4b6635142988d1629852a8115f38c5bbf95a7afa8` |
 | factory | 4194304 | `81531f1bbf75ce38715fd2ef478743e69635d69d7eb3a9fa376fb1087bfdaaeb` |
 
-## Pending bench checks
+## Bench checks
 
-- [ ] Back up the existing controller. On the matching layout, update only the application. Confirm the serial version at 115200 baud, retained Zigbee pairing, settings, and no catalog output through 70 seconds.
-- [ ] Confirm standard on/off, brightness, color, effect changes and unloaded relay sequencing. Return to the recorded settings.
+- [x] Observe successful native Zigbee join and connected heartbeats through uptime 70 s, with no automatic catalog output at 15 or 60 s.
+- [x] Verify that the controller applies and saves effect changes and processes standard OFF and ON commands.
+- [ ] Confirm the exact startup banner or Basic SWBuildID and that the upgrade retained pairing without re-pairing.
+- [ ] Check brightness, color, visible effect playback and unloaded relay sequencing. Return to the recorded settings.
 - [ ] After a live uptime sample above 120 s, reset the controller. Check one settings refresh and at least two subsequent diagnostic polls without another refresh.
 - [ ] On a spare 4 MB ESP32-C6, check a blank-flash factory boot and fresh pairing. Real-load switching and other hardware configurations remain unverified.
+
+### First serial run after the beta build
+
+- The supplied 115200 baud excerpt begins after the version banner. The custom cluster and version attribute registered, JOIN SUCCESS was logged, and attribute checks 0–3 passed. Registration alone does not establish the version string.
+- Free heap was 249164 B from uptime 10–60 s and 248892 B at 70 s. This short trace does not establish a memory trend.
+- Effect IDs 46 (Gradient) and 48 (Rolling Balls) were applied with palette 11, speed 101 and intensity 128. Each was followed by a save message. OFF mode 4 and ON mode 5 both used 500 ms. The reported level was 254 and RGB remained 0,0,255.
+- No relay power-on line was captured. A quick OFF/ON before delayed switch-off can leave the relay active. Repeat with a five-second OFF interval and check GPIO6 on the unloaded test bench. The firmware does not print a dedicated relay-off line.
 
 ## Before publishing
 
