@@ -20,7 +20,9 @@ Source base: `cda5c7af` with the beta version and serial catalog changes in `426
 - [x] Observe successful native Zigbee join and connected heartbeats through uptime 70 s, with no automatic catalog output at 15 or 60 s.
 - [x] Verify that the controller applies and saves effect changes and processes standard OFF and ON commands.
 - [ ] Confirm the exact startup banner or Basic SWBuildID and that the upgrade retained pairing without re-pairing.
-- [ ] Check brightness, color, visible effect playback and unloaded relay sequencing. Return to the recorded settings.
+- [x] Observe the GPIO6 relay power-on path before the ON transition after an extended OFF interval.
+- [ ] Check brightness, color and visible effect playback. Return to the recorded settings.
+- [ ] Measure unloaded GPIO6 levels and timing to verify electrical switching separately.
 - [ ] After a live uptime sample above 120 s, reset the controller. Check one settings refresh and at least two subsequent diagnostic polls without another refresh.
 - [ ] On a spare 4 MB ESP32-C6, check a blank-flash factory boot and fresh pairing. Real-load switching and other hardware configurations remain unverified.
 
@@ -29,7 +31,12 @@ Source base: `cda5c7af` with the beta version and serial catalog changes in `426
 - The supplied 115200 baud excerpt begins after the version banner. The custom cluster and version attribute registered, JOIN SUCCESS was logged, and attribute checks 0–3 passed. Registration alone does not establish the version string.
 - Free heap was 249164 B from uptime 10–60 s and 248892 B at 70 s. This short trace does not establish a memory trend.
 - Effect IDs 46 (Gradient) and 48 (Rolling Balls) were applied with palette 11, speed 101 and intensity 128. Each was followed by a save message. OFF mode 4 and ON mode 5 both used 500 ms. The reported level was 254 and RGB remained 0,0,255.
-- No relay power-on line was captured. A quick OFF/ON before delayed switch-off can leave the relay active. Repeat with a five-second OFF interval and check GPIO6 on the unloaded test bench. The firmware does not print a dedicated relay-off line.
+- No relay power-on line was captured. A quick OFF/ON before delayed switch-off can leave the relay active. The firmware does not print a dedicated relay-off line.
+
+### Extended OFF interval and relay startup
+
+- The OFF command fell between the 610 and 620 s heartbeats. Between 650 and 660 s, the controller logged `WLED_RELAY: Power ON GPIO6, wait 350 ms` before the mode 5 ON transition (500 ms). This confirms that the controller had reached its internal off state and entered the configured relay startup path. The log does not measure GPIO voltage, actual delay or load switching.
+- A second OFF command followed. All three commands were followed by save messages. Every heartbeat from 560 through 680 s showed connected=1 and 248892 B free heap. The last reported light state was OFF, with level 254 and RGB 0,0,255.
 
 ## Before publishing
 
