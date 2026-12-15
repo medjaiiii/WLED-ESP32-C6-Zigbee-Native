@@ -87,7 +87,9 @@ void WLED::loop()
 #ifndef WLED_ZIGBEE_ONLY
   handleImprovWifiScan();
 #endif
+#ifndef WLED_ZB_OTA
   handleNotifications();
+#endif
   handleTransitions();
   #ifdef WLED_ENABLE_DMX
   handleDMXOutput();
@@ -129,7 +131,9 @@ void WLED::loop()
   #endif
   if (!realtimeMode || realtimeOverride || (realtimeMode && useMainSegmentOnly))  // block stuff if WARLS/Adalight is enabled
   {
+#ifndef WLED_ZB_OTA
     if (apActive) dnsServer.processNextRequest();
+#endif
     #ifdef WLED_ENABLE_AOTA
     if (WLEDNetwork.isConnected() && aOtaEnabled && !otaLock && correctPIN) ArduinoOTA.handle();
     #endif
@@ -180,8 +184,10 @@ void WLED::loop()
     #endif
     yield();
     // refresh WLED nodes list
+#ifndef WLED_ZB_OTA
     refreshNodeList();
     if (nodeBroadcastEnabled) sendSysInfoUDP();
+#endif
     yield();
   }
 
@@ -253,7 +259,9 @@ void WLED::loop()
   if (configNeedsWrite) serializeConfigToFS();
 
   yield();
+#ifndef WLED_ZB_OTA
   handleWs();
+#endif
 #if defined(STATUSLED)
   handleStatusLED();
 #endif
@@ -548,8 +556,10 @@ void WLED::setup()
     showWelcomePage = true;
 
 #ifdef WLED_ZIGBEE_ONLY
+#ifndef WLED_ZB_OTA
   WiFi.persistent(false);
   WiFi.mode(WIFI_OFF);
+#endif
   Serial.println("WLED_ZB: WiFi disabled");
 #else
   #ifndef ESP8266
@@ -622,7 +632,9 @@ void WLED::setup()
 
   // HTTP server page init
   DEBUG_PRINTLN(F("initServer"));
+#ifndef WLED_ZB_OTA
   initServer();
+#endif
   DEBUG_PRINTF_P(PSTR("heap %u\n"), getFreeHeapSize());
 
 #ifndef WLED_DISABLE_INFRARED
@@ -643,7 +655,9 @@ void WLED::setup()
   #if defined(ARDUINO_ARCH_ESP32) && defined(WLED_DISABLE_BROWNOUT_DET)
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 1); //enable brownout detector
   #endif
+#ifndef WLED_ZB_OTA
   markOTAvalid();
+#endif
 }
 
 void WLED::beginStrip()

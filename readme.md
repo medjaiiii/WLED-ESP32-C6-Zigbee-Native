@@ -2,7 +2,7 @@
 
 **English** | [Русский](README.ru.md)
 
-[Roadmap](ROADMAP.md) · [Flashing guide](docs/FLASHING.md) · [0.7.0-beta changes](docs/RELEASE-v0.7.0-beta.md)
+[Roadmap](ROADMAP.md) · [v0.8.0-a3 OTA installation](docs/RELEASE-v0.8.0-a3.md) · [Strip effects](docs/EFFECTS-v0.8.0-a3.md)
 
 **Addressable LED lighting. Native Zigbee. No Wi-Fi required.**
 
@@ -18,7 +18,7 @@ native Zigbee connectivity.
 - Zigbee2MQTT integration
 - Six read-only diagnostics with adjustable polling
 - Automatic refresh of 24 settings on Zigbee2MQTT startup and detected reboots
-- Full WLED effects catalog
+- 160 strip effects with preserved IDs
 - 72 built-in color palettes
 - Adjustable effect speed and intensity
 - Three independent RGB colors
@@ -82,11 +82,11 @@ environment to avoid affecting other projects.
 
 Copy the configuration example:
 
-    cp platformio_override.zigbee.ini.example platformio_override.ini
+    cp platformio_override.zigbee-ota.ini.example platformio_override.ini
 
 On Windows PowerShell:
 
-    Copy-Item platformio_override.zigbee.ini.example platformio_override.ini
+    Copy-Item platformio_override.zigbee-ota.ini.example platformio_override.ini
 
 Install dependencies:
 
@@ -100,12 +100,7 @@ Build:
 
     pio run -e esp32c6_zigbee_4MB
 
-Upload:
-
-    pio run -e esp32c6_zigbee_4MB -t upload
-
-Back up existing firmware and configuration before flashing.
-This project uses a custom flash partition table.
+Use the [signed OTA migration guide](docs/RELEASE-v0.8.0-a3.md). Standard PlatformIO upload does not provision your public key.
 
 ### Zigbee2MQTT
 
@@ -149,23 +144,14 @@ add this build flag, for example:
 
 ## Current status
 
-This branch prepares the experimental 0.7.0-beta build.
-
-The prototype has been tested on real hardware.
-An earlier development build ran for more than 21 hours
-without a restart. A clean Windows build with freshly installed
-and patched dependencies has also completed successfully.
-
-This is not a production-ready firmware release.
-
-[Previous release v0.6.0c-beta](https://github.com/medjaiiii/WLED-ESP32-C6-Zigbee-Native/releases/tag/v0.6.0c-beta). A clean build is confirmed, but the merged factory image has not yet been boot-tested on blank hardware. Third-party binary redistribution review is pending. Until these checks are complete, prefer building from source; the factory image overwrites all 4 MB of flash, including settings and Zigbee pairing data.
+Experimental v0.8.0-a3 for ESP32-C6 4 MB. The migration kit requires the exact 0.7.0-beta baseline. Keep USB recovery accessible.
 
 ## Known limitations
 
-- Zigbee OTA is not implemented
+- Zigbee OTA activation and rollback still need hardware verification
 - One physical LED output is currently supported
 - Multi-segment configuration and presets are planned
-- Some WLED effects require audio input or a 2D matrix
+- Some WLED effects require audio input
 - Standard HS color control is supported
 - XY color conversion has known inaccuracies
 - RGBW white-channel control is not fully implemented

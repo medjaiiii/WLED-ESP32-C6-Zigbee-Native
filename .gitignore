@@ -37,3 +37,10 @@ wled-update.sh
 /debug_crash_*/
 /build-zigbee.log
 *.bak
+
+# Local OTA keys and per-device images
+signing-key.pem
+before-ota-*.bin*
+*.ota
+/tools/zigbee-ota/*.bin
+/tools/zigbee-ota/z2m/

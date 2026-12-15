@@ -1,3 +1,5 @@
+> **v0.8.0-a3** · [Use the A/B migration guide / Инструкция для OTA](RELEASE-v0.8.0-a3.md). The single-slot instructions below are for earlier firmware only. Команды ниже предназначены только для прежней разметки.
+
 # Flashing / Прошивка
 
 **Experimental firmware. Target: ESP32-C6, 4 MB flash only.**

@@ -1,6 +1,10 @@
 #pragma once
 
+#ifdef WLED_ZB_OTA
+#include "wled_zb_ota.h"
+#else
 static constexpr char WLED_ZB_VERSION[] = "0.7.0-beta";
+#endif
 static constexpr uint16_t WLED_FX_CLUSTER = 0xFCB0;
 
 static uint8_t fxValues[4] = {0, 0, 128, 128};

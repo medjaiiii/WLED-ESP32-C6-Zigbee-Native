@@ -119,4 +119,5 @@ apply_patch(
     ROOT / "patches/arduino-esp32-3.3.7.patch"
 )
 
+apply_patch(framework, ROOT / "patches/zigbee-ota-3.3.7.patch")
 print("All dependency patches ready.")

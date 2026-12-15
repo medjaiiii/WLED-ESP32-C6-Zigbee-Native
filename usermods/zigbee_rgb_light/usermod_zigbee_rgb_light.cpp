@@ -83,6 +83,9 @@ static void startZigbee(void *arg)
   Serial.printf("WLED_ZB: Firmware version registered=%u\n",
                 zbLight.addFirmwareVersion());
 
+#ifdef WLED_ZB_OTA
+  const bool otaEnabled = wledOtaRegister(zbLight);
+#endif
   Zigbee.addEndpoint(&zbLight);
   #ifdef WLED_ZIGBEE_CHANNEL
   static_assert(
@@ -148,6 +151,10 @@ static void startZigbee(void *arg)
     Serial.println("FX_DIAG: Lock failed");
   }
 
+#ifdef WLED_ZB_OTA
+  if (otaEnabled) zbLight.requestOTAUpdate();
+#endif
+
   zbLight.setLight(
     initial.on, initial.level,
     initial.r, initial.g, initial.b
@@ -209,6 +216,9 @@ public:
   void setup() override
   {
     Serial.begin(115200);
+#ifdef WLED_ZB_OTA
+    wledOtaBoot();
+#endif
     Serial.printf("WLED Zigbee Native v%s\n", WLED_ZB_VERSION);
 
     if (prefs.begin("wledzb", true)) {
@@ -253,6 +263,9 @@ public:
 
   void loop() override
   {
+#ifdef WLED_ZB_OTA
+    wledOtaTick();
+#endif
     if (strip.isUpdating()) return;
 
     if (!transitionActive) {

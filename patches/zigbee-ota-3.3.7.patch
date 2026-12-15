@@ -1,0 +1,34 @@
+--- a/libraries/Zigbee/src/ZigbeeHandlers.cpp
++++ b/libraries/Zigbee/src/ZigbeeHandlers.cpp
+@@ -51,10 +51,19 @@
+ static esp_err_t zb_ota_upgrade_status_handler(const esp_zb_zcl_ota_upgrade_value_message_t *message);
+ static esp_err_t zb_ota_upgrade_query_image_resp_handler(const esp_zb_zcl_ota_upgrade_query_image_resp_message_t *message);
+ 
++#ifdef WLED_ZB_OTA
++extern "C" esp_err_t wledZbOtaEvent(esp_zb_core_action_callback_id_t, const void *);
++#endif
++
+ // Zigbee action handlers
+ [[maybe_unused]]
+ static esp_err_t zb_action_handler(esp_zb_core_action_callback_id_t callback_id, const void *message) {
+   esp_err_t ret = ESP_OK;
++#ifdef WLED_ZB_OTA
++  if (callback_id == ESP_ZB_CORE_OTA_UPGRADE_VALUE_CB_ID || callback_id == ESP_ZB_CORE_OTA_UPGRADE_QUERY_IMAGE_RESP_CB_ID) {
++    return wledZbOtaEvent(callback_id, message);
++  }
++#endif
+   switch (callback_id) {
+     case ESP_ZB_CORE_SET_ATTR_VALUE_CB_ID:         ret = zb_attribute_set_handler((esp_zb_zcl_set_attr_value_message_t *)message); break;
+     case ESP_ZB_CORE_REPORT_ATTR_CB_ID:            ret = zb_attribute_reporting_handler((esp_zb_zcl_report_attr_message_t *)message); break;
+--- a/libraries/Zigbee/src/ZigbeeCore.cpp
++++ b/libraries/Zigbee/src/ZigbeeCore.cpp
+@@ -18,6 +18,9 @@
+ #if CONFIG_ZB_ENABLED
+ 
+ #include "ZigbeeHandlers.cpp"
++#ifdef WLED_ZB_OTA
++extern "C" void wledZbOtaHandlerInstalled() {}
++#endif
+ #include "Arduino.h"
+ #include <set>
+ 

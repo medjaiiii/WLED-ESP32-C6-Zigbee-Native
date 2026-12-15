@@ -1,0 +1,31 @@
+[env:esp32c6_zigbee_4MB]
+extends = env:esp32c6dev_4MB
+platform = https://github.com/pioarduino/platform-espressif32/releases/download/55.03.37/platform-espressif32.zip
+platform_packages =
+custom_usermods = zigbee_rgb_light
+board_build.partitions = partitions_wled_zigbee_ota_4mb.csv
+build_unflags =
+    -D WLED_ENABLE_DMX_INPUT
+    -D WLED_ENABLE_GIF
+    ${env:esp32c6dev_4MB.build_unflags}
+    -DARDUINO_USB_CDC_ON_BOOT=0
+build_flags =
+    ${env:esp32c6dev_4MB.build_flags}
+    -DARDUINO_USB_CDC_ON_BOOT=1
+    -D USE_ZIGBEE=1
+    -D WLED_ZIGBEE_ONLY=1
+    -D DATA_PINS=2
+    -D PIXEL_COUNTS=20
+    -D DEFAULT_LED_COLOR_ORDER=COL_ORDER_RGB
+    -D ZIGBEE_MODE_ZCZR
+    -D WLED_ZB_OTA=1
+    -D WLED_DISABLE_2D
+    -D WLED_DISABLE_ALEXA
+    -D WLED_DISABLE_HUESYNC
+    -D WLED_DISABLE_LOXONE
+    -D WLED_DISABLE_WEBSOCKETS
+    -D WLED_DISABLE_ADALIGHT
+monitor_speed = 115200
+
+
+
